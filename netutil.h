@@ -8,6 +8,7 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/asio.hpp>
+#define BUFFER_SIZE 10e6
 using namespace std;
 namespace beast = boost::beast;
 namespace http = beast::http;
@@ -56,3 +57,49 @@ http::request<http::string_body> parse_http_req (const string & request_data) {
     }
     return parser.release();
 }
+int send_http_request(int to_server_fd, const http::request<http::string_body> &req){
+    std::ostringstream oss;
+    oss << req;
+    std::string req_str = oss.str();
+    // cout << "size 1 : " << req_str.length() << endl;
+    int status = send(to_server_fd,req_str.data(),req_str.length(),0);
+    if(status < 0){
+        std::cerr << "send http request to server failed" << endl;
+        return -1;
+    }
+    return 0;
+}
+/**
+ * receive an http response from receive_fd
+ * return value: status
+ * get response from parameter "response"
+ */
+int recv_http_response(int receive_fd, string &response){
+    vector<char> request_buffer(BUFFER_SIZE, 0);
+    int status = recv(receive_fd, request_buffer.data(), BUFFER_SIZE, 0);
+    if (status < 0)
+    {
+        // receive error
+        std::cerr << "Error: proxy receive failed";
+        return -1;
+    }
+    // connection is closed
+    else if (status == 0)
+    {
+        std::cerr << "Client disconnected (fd: " << receive_fd << ")"
+                  << std::endl;
+        return -2;
+    }
+    // cout << "length of response 2: " << status << endl;
+    response = string(request_buffer.begin(),request_buffer.begin() + status);
+    return status;
+}
+int send_http_response(int which_fd,const string &response){
+    int status = send(which_fd,response.data(),response.length(),0);
+    if(status < 0){
+        std::cerr << "send http request to server failed" << endl;
+        return -1;
+    }
+    return 0;
+}
+

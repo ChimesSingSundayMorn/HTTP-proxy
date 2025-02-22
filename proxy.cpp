@@ -1,6 +1,5 @@
 #include "proxy.h"
 #include <thread>
-#include "netutil.h"
 #define BUFFER_SIZE 10e6
 static int request_uid = 0;
 namespace beast = boost::beast;
@@ -75,43 +74,72 @@ void proxy::accept_connection()
         uint16_t client_port = ntohs(client_addr.sin_port);
         client_connection_info request_client(client_ip, client_fd, client_port, request_uid);
         request_uid++; // update request uid
-        std::thread handle_request_thread([this, request_client]()
-                                          { this->handle_request(request_client); });
-        handle_request_thread.detach();
-        // handle_request(request_client);
+        // std::thread handle_request_thread([this, request_client]()
+        //                                   { this->handle_request(request_client); });
+        // handle_request_thread.detach();
+        handle_request(request_client);
     }
 }
 int proxy::handle_request(const client_connection_info &connection_info)
 {
-    // cout << "handle request start" << endl;
-    // cout << "client ip : " << connection_info.get_client_host() << endl;
-    // cout << "client port : " << connection_info.get_client_side_port() << endl;
-    // cout << "request uid : " << connection_info.get_request_id() << endl;
-    vector<char> request_buffer(BUFFER_SIZE, 0);
-    int status = recv(connection_info.get_to_client_fd(), request_buffer.data(), BUFFER_SIZE, 0);
-    if (status < 0)
-    {
-        // receive error
-        std::cerr << "Error: proxy receive failed";
-        return -1;
-    }
-    // connection is closed
-    else if (status == 0)
-    {
-        std::cerr << "Client disconnected (fd: " << connection_info.get_to_client_fd() << ")"
-                  << std::endl;
-        return -2;
-    }
+   
+    string response_str;
+    int status = recv_http_response(connection_info.get_to_client_fd(),response_str);
     // receive correctly
     // parse http request string to boost::http_request
-    http::request<http::string_body> req = parse_http_req(string(request_buffer.begin(),request_buffer.end()));
-    std::cout << "Method: " << req.method_string() << "\n";              // GET
-    std::cout << "Target: " << req.target() << "\n";                     // /index.html
-    std::cout << "Version: " << req.version() << "\n";                   // 11 (表示 HTTP/1.1)
-    std::cout << "Host: " << req[http::field::host] << "\n";             // www.example.com
-    std::cout << "User-Agent: " << req[http::field::user_agent] << "\n"; // Mozilla/5.0
-    std::cout << "Connection: " << req[http::field::connection] << "\n"; // keep-alive
+    http::request<http::string_body> req = parse_http_req(response_str);
+    // std::cout << "Method: " << req.method_string() << "\n";              // GET
+    // std::cout << "Target: " << req.target() << "\n";                     // /index.html
+    // std::cout << "Version: " << req.version() << "\n";                   // 11 (表示 HTTP/1.1)
+    // std::cout << "Host: " << req[http::field::host] << "\n";             // www.example.com
+    // std::cout << "User-Agent: " << req[http::field::user_agent] << "\n"; // Mozilla/5.0
+    // std::cout << "Connection: " << req[http::field::connection] << "\n"; // keep-alive
+    if(req.method_string() == "GET"){
+        handle_get(req,connection_info);
+    }
     return 0;
+}
+//return a server fd to server
+int proxy::connect_and_send_request(const http::request<http::string_body> &req){
+    std::string host = req[boost::beast::http::field::host];
+    std::string port = "80"; // default port 80, connect default port is 443
+    size_t colon_pos = host.find(':');
+    if (colon_pos != std::string::npos)
+    {
+        port = host.substr(colon_pos + 1); // analyze target port
+        host = host.substr(0, colon_pos);  // analyze target ip
+    }
+    int to_real_server_fd = connect_to_server(host,atoi(port.c_str()));
+    send_http_request(to_real_server_fd,req);
+    return to_real_server_fd;
+
+
+}
+void proxy::handle_get(const http::request<http::string_body> &req,const client_connection_info &client_info)
+{
+    // parse request and get field we need
+    // find from cache
+    // if exist, return to user
+    // if exist but expired, do something
+
+    // if not exist, request from server
+    int to_real_server_fd = connect_and_send_request(req);
+
+    // get the response
+    string response_str;
+   
+    //status is the length of http response
+    int status = recv_http_response(to_real_server_fd,response_str);
+    // cout << "response length " << response_str.length() << endl;
+    // cout << response_str << endl;
+    close(to_real_server_fd);
+    // store it in cache(haven't finished)
+
+    // send response back to client
+    send_http_response(client_info.get_to_client_fd(),response_str);
+    close(client_info.get_to_client_fd());
+    
+
 }
 
 client_connection_info::client_connection_info(string client_host, int whichfd, int client_port, int request_id) : client_host(client_host), to_client_fd(whichfd), client_side_port(client_port), request_id(request_id)

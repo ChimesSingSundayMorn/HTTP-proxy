@@ -7,3 +7,10 @@
 *.elf   
 bin/    
 build/  
+
+.DS_Store
+.gitignore
+
+.proxy
+.test
+.client

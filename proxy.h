@@ -4,7 +4,7 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 #include <vector>
-
+#include"netutil.h"
 using namespace std;
 #define MAX_CLIENT 20
 class client_connection_info
@@ -14,6 +14,7 @@ private:
     int to_client_fd;
     int client_side_port;
     int request_id;
+    
 public:
     client_connection_info(string client_host,int whichfd,int client_port,int request_id);
     string get_client_host() const{
@@ -37,8 +38,10 @@ private:
 
     void setup_listening_socket();
     void accept_connection(); // each connection represents a http request, use "short-lived connection"
-    
+    //connect to real server and send http request
+    int connect_and_send_request(const http::request<http::string_body> &req);
 public:
     proxy(int listening_port);
     int handle_request(const client_connection_info &connection_info); // handle request
+    void handle_get(const http::request<http::string_body> &req,const client_connection_info &client_info);   //handle get request
 };

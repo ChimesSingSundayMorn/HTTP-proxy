@@ -1,0 +1,43 @@
+#include <iostream>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <unistd.h>
+#include <vector>
+
+using namespace std;
+#define MAX_CLIENT 20
+class client_connection_info
+{
+private:
+    string client_host;
+    int to_client_fd;
+    int client_side_port;
+    int request_id;
+public:
+    client_connection_info(string client_host,int whichfd,int client_port,int request_id);
+    string get_client_host() const{
+        return client_host;
+    }
+    int get_to_client_fd() const{
+        return to_client_fd;
+    }
+    int get_client_side_port() const{
+        return client_side_port;
+    }
+    int get_request_id() const{
+        return request_id;
+    }
+};
+class proxy
+{
+private:
+    int listening_fd;
+    int server_port;
+
+    void setup_listening_socket();
+    void accept_connection(); // each connection represents a http request, use "short-lived connection"
+public:
+    proxy(int listening_port);
+    int handle_request(const client_connection_info &connection_info); // handle request
+};

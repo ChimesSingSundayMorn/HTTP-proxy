@@ -1,0 +1,9 @@
+.vscode
+*.dSYM
+*.[oa] 
+*.so    
+*.exe   
+*.out   
+*.elf   
+bin/    
+build/  

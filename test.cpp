@@ -1,7 +1,7 @@
 #include<iostream>
 #include<sys/socket.h>
-
+#include "netutil.h"
 int main(){
-    std::cout << "hello world" << std::endl;
+    
     return 0;
 }

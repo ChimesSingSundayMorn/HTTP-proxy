@@ -37,6 +37,7 @@ private:
 
     void setup_listening_socket();
     void accept_connection(); // each connection represents a http request, use "short-lived connection"
+    
 public:
     proxy(int listening_port);
     int handle_request(const client_connection_info &connection_info); // handle request

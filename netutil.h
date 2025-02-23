@@ -41,7 +41,7 @@ int connect_to_server(string server_ip, int server_port)
 
     if (::connect(to_server_fd, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0)
     {
-        perror("Connect failed");
+        cerr << "Connection failed" << endl;
         ::close(to_server_fd);
         exit(EXIT_FAILURE);
     }
@@ -52,6 +52,7 @@ http::request<http::string_body> parse_http_req (const string & request_data) {
     http::request_parser<http::string_body> parser;
     beast::error_code ec;
     parser.put(asio::buffer(request_data), ec);
+    cout << request_data;
     if (ec) {
         throw std::runtime_error("Failed to parse HTTP request: " + ec.message());
     }
@@ -91,12 +92,13 @@ int recv_http_response(int receive_fd, string &response){
     if (status < 0)
     {
         // receive error
-        std::cerr << "Error: proxy receive failed";
+        std::cerr << "Error: proxy receive failed" << endl;
         return -1;
     }
     // connection is closed
     else if (status == 0)
     {
+        cerr << "recv_http_response error" << endl;
         std::cerr << "Client disconnected (fd: " << receive_fd << ")"
                   << std::endl;
         return 0;
@@ -112,12 +114,13 @@ int recv_http_request(int receive_fd, string &request){
     if (status < 0)
     {
         // receive error
-        std::cerr << "Error: proxy receive failed";
+        std::cerr << "Error: proxy receive failed" << endl;
         return -1;
     }
     // connection is closed
     else if (status == 0)
     {
+        cerr << "recv_http_request error" << endl;
         std::cerr << "Client disconnected (fd: " << receive_fd << ")"
                   << std::endl;
         return 0;
@@ -135,4 +138,15 @@ int send_http_response(int which_fd,const string &response){
     }
     return 0;
 }
+void forward_data(int from_fd, int to_fd) {
+    char buffer[4096];
+    while (true) {
+        int bytes_received = recv(from_fd, buffer, sizeof(buffer), 0);
+        if (bytes_received <= 0) {
+            break;  // 连接关闭或出错
+        }
+        send(to_fd, buffer, bytes_received, 0);
+    }
+}
+
 

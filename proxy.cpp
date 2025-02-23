@@ -106,8 +106,8 @@ int proxy::handle_request(const client_connection_info &connection_info)
     return status;
 }
 //return a server fd to server
-int proxy::connect_and_send_request(const http::request<http::string_body> &req, bool if_https){
-    std::string host = req[boost::beast::http::field::host];
+int proxy::connect_to_send_request(const http::request<http::string_body> &req, bool if_https){
+    std::string host = req[boost::beast::http::field::host]; //this field have had port 
     std::string port = if_https ? "443" : "80"; // default port 80 for http request, 443 for https connect method
     size_t colon_pos = host.find(':');
     if (colon_pos != std::string::npos)
@@ -116,7 +116,7 @@ int proxy::connect_and_send_request(const http::request<http::string_body> &req,
         host = host.substr(0, colon_pos);  // analyze target ip
     }
     int to_real_server_fd = connect_to_server(host,atoi(port.c_str()));
-    send_http_request(to_real_server_fd,req);
+    // send_http_request(to_real_server_fd,req);
     return to_real_server_fd;
 
 
@@ -129,8 +129,8 @@ void proxy::handle_get(const http::request<http::string_body> &req,const client_
     // if exist but expired, do something
 
     // if not exist, request from server
-    int to_real_server_fd = connect_and_send_request(req, false);
-
+    int to_real_server_fd = connect_to_send_request(req, false);
+    send_http_request(to_real_server_fd,req);
     // get the response
     string response_str;
    
@@ -151,8 +151,8 @@ void proxy::handle_post(const http::request<http::string_body> &req,const client
 {
    
     // request from server
-    int to_real_server_fd = connect_and_send_request(req, false);
-
+    int to_real_server_fd = connect_to_send_request(req, false);
+    send_http_request(to_real_server_fd,req);
     // get the response
     string response_str;
    
@@ -170,21 +170,22 @@ void proxy::handle_post(const http::request<http::string_body> &req,const client
 
 void proxy::handle_connect(const http::request<http::string_body> &req,const client_connection_info &client_info){
     // request from server
-    int to_real_server_fd = connect_and_send_request(req, true);
+    int to_real_server_fd = connect_to_send_request(req, true);
     // send msg to client: 200 OK
-    int to_client_fd = client_info.get_to_client_fd();
+    int to_client_real_fd = client_info.get_to_client_fd();
     string ok_msg = "HTTP/1.1 200 Connection Established\r\n\r\n";
-    send(to_client_fd, ok_msg.data(), ok_msg.length(), 0);
+    send(to_client_real_fd, ok_msg.data(), ok_msg.length(), 0);
     // get the response
-    string response_str;
+    // string response_str;
     // select()
     fd_set readfds;
-    int n = max(to_client_fd, to_real_server_fd) + 1;
+    int n = max(to_client_real_fd, to_real_server_fd) + 1;
     // FD_ZERO(&readfds);
-    FD_SET(to_client_fd, &readfds);
-    FD_SET(to_real_server_fd, &readfds);
+   
     while (true) {
         FD_ZERO(&readfds);
+        FD_SET(to_client_real_fd, &readfds);
+        FD_SET(to_real_server_fd, &readfds);
         int status = select(n, &readfds, NULL, NULL, NULL);
 
         if (status == -1) {
@@ -194,46 +195,18 @@ void proxy::handle_connect(const http::request<http::string_body> &req,const cli
             cout << "timeout!" << endl;
             break;
         } else {
-            if (FD_ISSET(to_client_fd, &readfds)) {
-                string request_str;
-                int len = recv_http_request(to_client_fd, request_str);
-                // forward the http request to server
-                if(len > 0){ //receive correctly
-                    send_http_request(to_real_server_fd, request_str);
-                }
-                else if(len == 0){
-                    //connection to client close, should close to server fd
-                    shutdown(to_real_server_fd,SHUT_WR);
-                    close(to_real_server_fd);
-                    break;
-                }
-                else{
-                    //receive error
-                    break;
-                }
+            if (FD_ISSET(to_client_real_fd, &readfds)) {
+                forward_data(to_client_real_fd,to_real_server_fd);
                
             }
             if (FD_ISSET(to_real_server_fd, &readfds)) {
-                string response_str;
-                int len = recv_http_response(to_real_server_fd, response_str);
-                // forward the http request to server
-                if(len > 0){
-                    send_http_response(to_client_fd, response_str);
-                }
-                else if(len == 0){
-                    close(to_client_fd);
-                    break;
-                }
-                else{
-                    //receive error
-                    break;
-                }
+                forward_data(to_real_server_fd,to_client_real_fd);
                 
             }
         }
     }
     close(to_real_server_fd);
-    close(to_client_fd);
+    close(to_client_real_fd);
 }
 
 

@@ -39,9 +39,12 @@ private:
     void setup_listening_socket();
     void accept_connection(); // each connection represents a http request, use "short-lived connection"
     //connect to real server and send http request
-    int connect_and_send_request(const http::request<http::string_body> &req);
+    int connect_and_send_request(const http::request<http::string_body> &req, bool is_https);
+    void handle_get(const http::request<http::string_body> &req,const client_connection_info &client_info);   //handle get request
+    void handle_post(const http::request<http::string_body> &req,const client_connection_info &client_info);  // handle post request
+    void handle_connect(const http::request<http::string_body> &req,const client_connection_info &client_info);  // handle connect request
 public:
     proxy(int listening_port);
     int handle_request(const client_connection_info &connection_info); // handle request
-    void handle_get(const http::request<http::string_body> &req,const client_connection_info &client_info);   //handle get request
+    
 };

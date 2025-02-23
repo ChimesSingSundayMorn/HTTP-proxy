@@ -74,10 +74,10 @@ void proxy::accept_connection()
         uint16_t client_port = ntohs(client_addr.sin_port);
         client_connection_info request_client(client_ip, client_fd, client_port, request_uid);
         request_uid++; // update request uid
-        // std::thread handle_request_thread([this, request_client]()
-        //                                   { this->handle_request(request_client); });
-        // handle_request_thread.detach();
-        handle_request(request_client);
+        std::thread handle_request_thread([this, request_client]()
+                                          { this->handle_request(request_client); });
+        handle_request_thread.detach();
+        // handle_request(request_client);
     }
 }
 int proxy::handle_request(const client_connection_info &connection_info)
@@ -97,12 +97,18 @@ int proxy::handle_request(const client_connection_info &connection_info)
     if(req.method_string() == "GET"){
         handle_get(req,connection_info);
     }
-    return 0;
+    else if(req.method_string() == "POST"){
+        handle_post(req,connection_info);
+    }
+    else if(req.method_string() == "CONNECT"){
+        handle_connect(req,connection_info);
+    }
+    return status;
 }
 //return a server fd to server
-int proxy::connect_and_send_request(const http::request<http::string_body> &req){
+int proxy::connect_and_send_request(const http::request<http::string_body> &req, bool if_https){
     std::string host = req[boost::beast::http::field::host];
-    std::string port = "80"; // default port 80, connect default port is 443
+    std::string port = if_https ? "443" : "80"; // default port 80 for http request, 443 for https connect method
     size_t colon_pos = host.find(':');
     if (colon_pos != std::string::npos)
     {
@@ -123,7 +129,7 @@ void proxy::handle_get(const http::request<http::string_body> &req,const client_
     // if exist but expired, do something
 
     // if not exist, request from server
-    int to_real_server_fd = connect_and_send_request(req);
+    int to_real_server_fd = connect_and_send_request(req, false);
 
     // get the response
     string response_str;
@@ -141,6 +147,95 @@ void proxy::handle_get(const http::request<http::string_body> &req,const client_
     
 
 }
+void proxy::handle_post(const http::request<http::string_body> &req,const client_connection_info &client_info)
+{
+   
+    // request from server
+    int to_real_server_fd = connect_and_send_request(req, false);
+
+    // get the response
+    string response_str;
+   
+    //status is the length of http response
+    int status = recv_http_response(to_real_server_fd,response_str);
+    // cout << "response length " << response_str.length() << endl;
+    // cout << response_str << endl;
+    close(to_real_server_fd);
+  
+    // send response back to client
+    send_http_response(client_info.get_to_client_fd(),response_str);
+    close(client_info.get_to_client_fd());
+}
+
+
+void proxy::handle_connect(const http::request<http::string_body> &req,const client_connection_info &client_info){
+    // request from server
+    int to_real_server_fd = connect_and_send_request(req, true);
+    // send msg to client: 200 OK
+    int to_client_fd = client_info.get_to_client_fd();
+    string ok_msg = "HTTP/1.1 200 Connection Established\r\n\r\n";
+    send(to_client_fd, ok_msg.data(), ok_msg.length(), 0);
+    // get the response
+    string response_str;
+    // select()
+    fd_set readfds;
+    int n = max(to_client_fd, to_real_server_fd) + 1;
+    // FD_ZERO(&readfds);
+    FD_SET(to_client_fd, &readfds);
+    FD_SET(to_real_server_fd, &readfds);
+    while (true) {
+        FD_ZERO(&readfds);
+        int status = select(n, &readfds, NULL, NULL, NULL);
+
+        if (status == -1) {
+            cerr << "select failure." << endl;
+            break;
+        } else if (status == 0) {
+            cout << "timeout!" << endl;
+            break;
+        } else {
+            if (FD_ISSET(to_client_fd, &readfds)) {
+                string request_str;
+                int len = recv_http_request(to_client_fd, request_str);
+                // forward the http request to server
+                if(len > 0){ //receive correctly
+                    send_http_request(to_real_server_fd, request_str);
+                }
+                else if(len == 0){
+                    //connection to client close, should close to server fd
+                    shutdown(to_real_server_fd,SHUT_WR);
+                    close(to_real_server_fd);
+                    break;
+                }
+                else{
+                    //receive error
+                    break;
+                }
+               
+            }
+            if (FD_ISSET(to_real_server_fd, &readfds)) {
+                string response_str;
+                int len = recv_http_response(to_real_server_fd, response_str);
+                // forward the http request to server
+                if(len > 0){
+                    send_http_response(to_client_fd, response_str);
+                }
+                else if(len == 0){
+                    close(to_client_fd);
+                    break;
+                }
+                else{
+                    //receive error
+                    break;
+                }
+                
+            }
+        }
+    }
+    close(to_real_server_fd);
+    close(to_client_fd);
+}
+
 
 client_connection_info::client_connection_info(string client_host, int whichfd, int client_port, int request_id) : client_host(client_host), to_client_fd(whichfd), client_side_port(client_port), request_id(request_id)
 {

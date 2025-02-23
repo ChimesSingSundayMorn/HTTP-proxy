@@ -69,6 +69,17 @@ int send_http_request(int to_server_fd, const http::request<http::string_body> &
     }
     return 0;
 }
+
+// overload
+int send_http_request(int to_server_fd, const string &req) {
+    int status = send(to_server_fd,req.data(),req.length(),0);
+    if(status < 0){
+        std::cerr << "send http request to server failed" << endl;
+        return -1;
+    }
+    return 0;
+}
+
 /**
  * receive an http response from receive_fd
  * return value: status
@@ -88,12 +99,34 @@ int recv_http_response(int receive_fd, string &response){
     {
         std::cerr << "Client disconnected (fd: " << receive_fd << ")"
                   << std::endl;
-        return -2;
+        return 0;
     }
     // cout << "length of response 2: " << status << endl;
     response = string(request_buffer.begin(),request_buffer.begin() + status);
     return status;
 }
+
+int recv_http_request(int receive_fd, string &request){
+    vector<char> request_buffer(BUFFER_SIZE, 0);
+    int status = recv(receive_fd, request_buffer.data(), BUFFER_SIZE, 0);
+    if (status < 0)
+    {
+        // receive error
+        std::cerr << "Error: proxy receive failed";
+        return -1;
+    }
+    // connection is closed
+    else if (status == 0)
+    {
+        std::cerr << "Client disconnected (fd: " << receive_fd << ")"
+                  << std::endl;
+        return 0;
+    }
+    // cout << "length of response 2: " << status << endl;
+    request = string(request_buffer.begin(),request_buffer.begin() + status);
+    return status;
+}
+
 int send_http_response(int which_fd,const string &response){
     int status = send(which_fd,response.data(),response.length(),0);
     if(status < 0){

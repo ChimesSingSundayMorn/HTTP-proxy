@@ -1,6 +1,6 @@
 #include "proxy.h"
 #include <thread>
-#define BUFFER_SIZE 10e6
+#define BUFFER_SIZE 10e5
 static int request_uid = 0;
 namespace beast = boost::beast;
 namespace http = beast::http;
@@ -82,9 +82,10 @@ void proxy::accept_connection()
 }
 int proxy::handle_request(const client_connection_info &connection_info)
 {
-   
-    string response_str;
-    int status = recv_http_response(connection_info.get_to_client_fd(),response_str);
+    vector<char> request_buffer(BUFFER_SIZE, 0);
+    int status = recv(connection_info.get_to_client_fd(), request_buffer.data(), BUFFER_SIZE, 0);
+    string response_str(request_buffer.begin(), request_buffer.end());
+    //int status = recv_http_request(connection_info.get_to_client_fd(),response_str);
     // receive correctly
     // parse http request string to boost::http_request
     http::request<http::string_body> req = parse_http_req(response_str);
@@ -121,7 +122,7 @@ int proxy::connect_to_send_request(const http::request<http::string_body> &req, 
 
 
 }
-void proxy::handle_get(const http::request<http::string_body> &req,const client_connection_info &client_info)
+void proxy::handle_get(http::request<http::string_body> &req,const client_connection_info &client_info)
 {
     // parse request and get field we need
     // find from cache
@@ -130,32 +131,35 @@ void proxy::handle_get(const http::request<http::string_body> &req,const client_
 
     // if not exist, request from server
     int to_real_server_fd = connect_to_send_request(req, false);
+    modify_request(req);
     send_http_request(to_real_server_fd,req);
     // get the response
     string response_str;
    
     //status is the length of http response
     int status = recv_http_response(to_real_server_fd,response_str);
+    
     // cout << "response length " << response_str.length() << endl;
     // cout << response_str << endl;
-    close(to_real_server_fd);
+    // close(to_real_server_fd);
     // store it in cache(haven't finished)
 
     // send response back to client
     send_http_response(client_info.get_to_client_fd(),response_str);
-    close(client_info.get_to_client_fd());
+    // close(client_info.get_to_client_fd());
     
 
 }
-void proxy::handle_post(const http::request<http::string_body> &req,const client_connection_info &client_info)
+void proxy::handle_post(http::request<http::string_body> &req,const client_connection_info &client_info)
 {
    
     // request from server
     int to_real_server_fd = connect_to_send_request(req, false);
+    modify_request(req);
     send_http_request(to_real_server_fd,req);
     // get the response
     string response_str;
-   
+    
     //status is the length of http response
     int status = recv_http_response(to_real_server_fd,response_str);
     // cout << "response length " << response_str.length() << endl;
@@ -168,45 +172,32 @@ void proxy::handle_post(const http::request<http::string_body> &req,const client
 }
 
 
-void proxy::handle_connect(const http::request<http::string_body> &req,const client_connection_info &client_info){
+void proxy::handle_connect( http::request<http::string_body> &req,const client_connection_info &client_info){
     // request from server
     int to_real_server_fd = connect_to_send_request(req, true);
     // send msg to client: 200 OK
     int to_client_real_fd = client_info.get_to_client_fd();
     string ok_msg = "HTTP/1.1 200 Connection Established\r\n\r\n";
     send(to_client_real_fd, ok_msg.data(), ok_msg.length(), 0);
-    // get the response
-    // string response_str;
-    // select()
-    fd_set readfds;
-    int n = max(to_client_real_fd, to_real_server_fd) + 1;
-    // FD_ZERO(&readfds);
-   
-    while (true) {
-        FD_ZERO(&readfds);
-        FD_SET(to_client_real_fd, &readfds);
-        FD_SET(to_real_server_fd, &readfds);
-        int status = select(n, &readfds, NULL, NULL, NULL);
+    fd_set fds;
+    int client_fd = client_info.get_to_client_fd();
+    int nfds = max(client_fd, to_real_server_fd) ;
 
-        if (status == -1) {
-            cerr << "select failure." << endl;
-            break;
-        } else if (status == 0) {
-            cout << "timeout!" << endl;
-            break;
-        } else {
-            if (FD_ISSET(to_client_real_fd, &readfds)) {
-                forward_data(to_client_real_fd,to_real_server_fd);
-               
-            }
-            if (FD_ISSET(to_real_server_fd, &readfds)) {
-                forward_data(to_real_server_fd,to_client_real_fd);
+    bool flag = true;
+    while(flag){
+        FD_ZERO(&fds);
+        FD_SET(to_real_server_fd, &fds);
+        FD_SET(client_fd, &fds);
+        select(nfds + 1,&fds, NULL, NULL, NULL);
+        vector<int> read_fd_set{client_fd, to_real_server_fd};
+       
+        for(int i = 0 ; i < 2 ; i ++){
+            if(FD_ISSET(read_fd_set[i], &fds)){
                 
+                forward_data_once(read_fd_set[i],read_fd_set[1 - i]);
             }
-        }
+        } 
     }
-    close(to_real_server_fd);
-    close(to_client_real_fd);
 }
 
 

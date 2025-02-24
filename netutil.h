@@ -8,7 +8,7 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/asio.hpp>
-#define BUFFER_SIZE 10e6
+#define BUFFER_SIZE 10e5
 using namespace std;
 namespace beast = boost::beast;
 namespace http = beast::http;
@@ -45,6 +45,7 @@ int connect_to_server(string server_ip, int server_port)
         ::close(to_server_fd);
         exit(EXIT_FAILURE);
     }
+    // cout << "connect to server success" << endl;
     return to_server_fd;
 }
 
@@ -52,9 +53,9 @@ http::request<http::string_body> parse_http_req (const string & request_data) {
     http::request_parser<http::string_body> parser;
     beast::error_code ec;
     parser.put(asio::buffer(request_data), ec);
-    cout << request_data;
+    // cout << request_data;
     if (ec) {
-        throw std::runtime_error("Failed to parse HTTP request: " + ec.message());
+       // throw std::runtime_error("Failed to parse HTTP request: " + ec.message());
     }
     return parser.release();
 }
@@ -63,6 +64,7 @@ int send_http_request(int to_server_fd, const http::request<http::string_body> &
     oss << req;
     std::string req_str = oss.str();
     // cout << "size 1 : " << req_str.length() << endl;
+    // cout << req_str << endl;
     int status = send(to_server_fd,req_str.data(),req_str.length(),0);
     if(status < 0){
         std::cerr << "send http request to server failed" << endl;
@@ -72,13 +74,22 @@ int send_http_request(int to_server_fd, const http::request<http::string_body> &
 }
 
 // overload
-int send_http_request(int to_server_fd, const string &req) {
-    int status = send(to_server_fd,req.data(),req.length(),0);
-    if(status < 0){
-        std::cerr << "send http request to server failed" << endl;
-        return -1;
+int send_http_request(int sockfd, const string &request) {
+    size_t total_sent = 0;
+    size_t request_len = request.length();
+    
+    while (total_sent < request_len) {
+        int sent_bytes = send(sockfd, request.data() + total_sent, request_len - total_sent, 0);
+        
+        if (sent_bytes < 0) {
+            std::cerr << "Error: send HTTP request failed" << std::endl;
+            return -1; // 发送失败
+        }
+
+        total_sent += sent_bytes;
     }
-    return 0;
+
+    return 0; // 发送成功
 }
 
 /**
@@ -87,66 +98,104 @@ int send_http_request(int to_server_fd, const string &req) {
  * get response from parameter "response"
  */
 int recv_http_response(int receive_fd, string &response){
-    vector<char> request_buffer(BUFFER_SIZE, 0);
-    int status = recv(receive_fd, request_buffer.data(), BUFFER_SIZE, 0);
-    if (status < 0)
-    {
-        // receive error
-        std::cerr << "Error: proxy receive failed" << endl;
-        return -1;
-    }
-    // connection is closed
-    else if (status == 0)
-    {
-        cerr << "recv_http_response error" << endl;
-        std::cerr << "Client disconnected (fd: " << receive_fd << ")"
-                  << std::endl;
-        return 0;
-    }
-    // cout << "length of response 2: " << status << endl;
-    response = string(request_buffer.begin(),request_buffer.begin() + status);
-    return status;
-}
-
-int recv_http_request(int receive_fd, string &request){
-    vector<char> request_buffer(BUFFER_SIZE, 0);
-    int status = recv(receive_fd, request_buffer.data(), BUFFER_SIZE, 0);
-    if (status < 0)
-    {
-        // receive error
-        std::cerr << "Error: proxy receive failed" << endl;
-        return -1;
-    }
-    // connection is closed
-    else if (status == 0)
-    {
-        cerr << "recv_http_request error" << endl;
-        std::cerr << "Client disconnected (fd: " << receive_fd << ")"
-                  << std::endl;
-        return 0;
-    }
-    // cout << "length of response 2: " << status << endl;
-    request = string(request_buffer.begin(),request_buffer.begin() + status);
-    return status;
-}
-
-int send_http_response(int which_fd,const string &response){
-    int status = send(which_fd,response.data(),response.length(),0);
-    if(status < 0){
-        std::cerr << "send http request to server failed" << endl;
-        return -1;
-    }
-    return 0;
-}
-void forward_data(int from_fd, int to_fd) {
-    char buffer[4096];
+    vector<char> response_buffer(BUFFER_SIZE, 0);
+    response.clear();
+    int total_len = 0;
     while (true) {
-        int bytes_received = recv(from_fd, buffer, sizeof(buffer), 0);
-        if (bytes_received <= 0) {
-            break;  // 连接关闭或出错
+        int status = recv(receive_fd, response_buffer.data(), BUFFER_SIZE, 0);
+
+        if (status < 0) {
+            // std::cerr << "Error: proxy receive failed" << std::endl;
+            return -1;
+        } 
+        else if (status == 0) {
+            // std::cerr << "recv_http_request error: Client disconnected (fd: " << receive_fd << ")" << std::endl;
+            return 0;
         }
-        send(to_fd, buffer, bytes_received, 0);
+        // cout << "data: " << response_buffer.data() << endl;
+        // 追加收到的数据
+        response.append(response_buffer.begin(), response_buffer.begin() + status);
+        // cout << "response: " << response << endl;
+        total_len += status;
+        // // 检查是否收到完整的 HTTP 请求头（请求头结束标志：\r\n\r\n）
+        if (response.find("\r\n0\r\n") != string::npos) {
+            // cout << "IS END!" << endl;
+            break;
+        }
     }
+
+    return response.size();
+}
+
+int recv_http_request(int receive_fd, string &request) {
+    vector<char> request_buffer(BUFFER_SIZE, 0);
+    request.clear();
+
+    while (true) {
+        int status = recv(receive_fd, request_buffer.data(), BUFFER_SIZE, 0);
+        
+        if (status < 0) {
+            std::cerr << "Error: proxy receive failed" << std::endl;
+            return -1;
+        } 
+        else if (status == 0) {
+            // std::cerr << "recv_http_request error: Client disconnected (fd: " << receive_fd << ")" << std::endl;
+            return 0;
+        }
+
+        // 追加收到的数据
+        request.append(request_buffer.begin(), request_buffer.begin() + status);
+
+        // 检查是否收到完整的 HTTP 请求（请求头结束标志：\r\n0\r\n）
+        if (request.find("\r\n0\r\n") != string::npos) {
+            // cout << "IS END!" << endl;
+            break;
+        }
+    }
+
+    return request.size();
+}
+
+
+int send_http_response(int sockfd,const string &response){
+    size_t total_sent = 0;
+    size_t request_len = response.length();
+    
+    while (total_sent < request_len) {
+        int sent_bytes = send(sockfd, response.data() + total_sent, request_len - total_sent, 0);
+        
+        if (sent_bytes < 0) {
+            std::cerr << "Error: send HTTP request failed" << std::endl;
+            return -1; // 发送失败
+        }
+
+        total_sent += sent_bytes;
+    }
+
+    return 0; // 发送成功
+}
+void forward_data_once(int from_fd, int to_fd) {
+    vector<char> buffer(65536,0);
+    int len_recv = recv(from_fd,buffer.data(),buffer.size(),0);
+    if(len_recv <= 0){
+        return;
+    }
+    int len_send = send(to_fd,buffer.data(),len_recv,0);
+    if(len_send <= 0){
+        return;
+    }
+}
+//change connection type from keep-alive to close
+void modify_response(http::response<http::string_body> &res) {
+    if (res[http::field::connection] == "keep-alive")
+    // if (res[http::field::connection] == "keep-alive") {
+        res.set(http::field::connection, "close");
+    // }
+}
+void modify_request(http::request<http::string_body> &res) {
+    // if (res[http::field::connection] == "keep-alive") {
+        res.set(http::field::connection, "close");
+    // }
 }
 
 

@@ -64,7 +64,7 @@ void proxy::accept_connection()
         int client_fd = accept(listening_fd, (struct sockaddr *)&client_addr, &addr_len);
         if (client_fd < 0)
         {
-            perror("Player connect failed");
+            perror("client connect failed");
             close(client_fd);
             exit(EXIT_FAILURE);
         }
@@ -164,15 +164,15 @@ void proxy::handle_post(http::request<http::string_body> &req,const client_conne
     int status = recv_http_response(to_real_server_fd,response_str);
     // cout << "response length " << response_str.length() << endl;
     // cout << response_str << endl;
-    close(to_real_server_fd);
+    // close(to_real_server_fd);
   
     // send response back to client
     send_http_response(client_info.get_to_client_fd(),response_str);
-    close(client_info.get_to_client_fd());
+    // close(client_info.get_to_client_fd());
 }
 
 
-void proxy::handle_connect( http::request<http::string_body> &req,const client_connection_info &client_info){
+void proxy::handle_connect(http::request<http::string_body> &req,const client_connection_info &client_info){
     // request from server
     int to_real_server_fd = connect_to_send_request(req, true);
     // send msg to client: 200 OK

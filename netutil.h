@@ -100,7 +100,8 @@ int send_http_request(int sockfd, const string &request) {
 int recv_http_response(int receive_fd, string &response){
     vector<char> response_buffer(BUFFER_SIZE, 0);
     response.clear();
-    int total_len = 0;
+    // int total_len = 0;
+    size_t check_pos = 0; //record last time check position
     while (true) {
         int status = recv(receive_fd, response_buffer.data(), BUFFER_SIZE, 0);
 
@@ -113,15 +114,17 @@ int recv_http_response(int receive_fd, string &response){
             return 0;
         }
         // cout << "data: " << response_buffer.data() << endl;
-        // 追加收到的数据
+        // append received data
         response.append(response_buffer.begin(), response_buffer.begin() + status);
         // cout << "response: " << response << endl;
-        total_len += status;
-        // // 检查是否收到完整的 HTTP 请求头（请求头结束标志：\r\n\r\n）
-        if (response.find("\r\n0\r\n") != string::npos) {
+        // total_len += status;
+        // check if receive
+        if (response.find("\r\n0\r\n",check_pos) != string::npos) {
             // cout << "IS END!" << endl;
             break;
         }
+        //optimize, check new chunk, instead of checking the whole string
+        check_pos = response.size();
     }
 
     return response.size();
@@ -130,7 +133,7 @@ int recv_http_response(int receive_fd, string &response){
 int recv_http_request(int receive_fd, string &request) {
     vector<char> request_buffer(BUFFER_SIZE, 0);
     request.clear();
-
+    size_t check_pos = 0;
     while (true) {
         int status = recv(receive_fd, request_buffer.data(), BUFFER_SIZE, 0);
         
@@ -146,11 +149,12 @@ int recv_http_request(int receive_fd, string &request) {
         // 追加收到的数据
         request.append(request_buffer.begin(), request_buffer.begin() + status);
 
-        // 检查是否收到完整的 HTTP 请求（请求头结束标志：\r\n0\r\n）
-        if (request.find("\r\n0\r\n") != string::npos) {
+        
+        if (request.find("\r\n0\r\n",check_pos) != string::npos) {
             // cout << "IS END!" << endl;
             break;
         }
+        check_pos = request.size();
     }
 
     return request.size();

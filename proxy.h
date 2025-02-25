@@ -49,10 +49,11 @@ private:
     void handle_get(http::request<http::string_body> &req,const client_connection_info &client_info);   //handle get request
     void handle_post(http::request<http::string_body> &req,const client_connection_info &client_info);  // handle post request
     void handle_connect(http::request<http::string_body> &req,const client_connection_info &client_info);  // handle connect request
-    bool revalidate(http::request<http::string_body> &req);
+    http::request<http::string_body> compose_revalidate_request(const http::response<http::string_body> &old_response, const http::request<http::string_body> &old_request);  //compose a revalidate request 
+    http::response<http::string_body> recv_revalidate_response(int which_fd);
 public:
     proxy(int listening_port,size_t cache_capacity);
-    int handle_request(const client_connection_info &connection_info); // handle request
+    int handle_request(const client_connection_info &connection_info); // handle requests
     
 };
 #endif

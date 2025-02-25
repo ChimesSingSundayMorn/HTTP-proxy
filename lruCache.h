@@ -14,7 +14,7 @@ public:
         auto it = cache_map_.find(key);
         if (it == cache_map_.end()) {
             // Key not found in cache
-            return NULL;
+            return V();
         }
 
         // Move the accessed item to the front of the list (most recently used)
@@ -51,7 +51,7 @@ public:
         auto it = cache_map_.find(key);
         if (it == cache_map_.end()) {
             // Key not found in cache
-            return NULL;
+            return V();
         }
 
         // Return the value associated with the key without modifying its position

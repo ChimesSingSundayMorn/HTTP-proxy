@@ -19,22 +19,23 @@ public:
     proxyCache(size_t capacity) : LRUCache(capacity)
     {
     }
-    //decide whether 
+    
     int try_get_data(const string &url,bool need_revalidation,shared_ptr<http::response<http::string_body>> &res_req){
         // std::lock_guard<std::mutex> lock(mutex_);
         if(!checkIfExist(url)){
             //resource doesn't exist in cache
             return NOT_EXIST;
         }
-        if(need_revalidation){
+        res_req = get(url);
+        if(need_revalidation){//need revalidation because client require
             return NEED_REVALIDATION;
         }
         //if expire, return NULL
-        if(checkIfExpire(url)){
+        if(checkIfExpire(url)){ //need revalidation beacause of expiration
            return NEED_REVALIDATION; 
         }
 
-        res_req = get(url);
+        //don't need revalidation, return directly
         return CAN_RETURN_DIRECTLY;
 
     }

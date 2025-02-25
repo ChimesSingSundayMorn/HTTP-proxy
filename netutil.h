@@ -55,10 +55,12 @@ http::request<http::string_body> parse_http_req(const string &request_data)
 {
     http::request_parser<http::string_body> parser;
     beast::error_code ec;
+    parser.eager(true); 
     parser.put(asio::buffer(request_data), ec);
     // cout << request_data;
     if (ec)
     {
+        cout << request_data << endl;
         throw std::runtime_error("Failed to parse HTTP request: " + ec.message());
     }
     return parser.release();
@@ -140,7 +142,7 @@ int recv_http_response(int receive_fd, string &response)
         else if (status == 0)
         {
             // std::cerr << "recv_http_request error: Client disconnected (fd: " << receive_fd << ")" << std::endl;
-            return 0;
+            break;
         }
         // cout << "data: " << response_buffer.data() << endl;
         // append received data

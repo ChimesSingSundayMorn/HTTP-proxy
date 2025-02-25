@@ -1,6 +1,9 @@
 #include "proxy.h"
 #include <thread>
+#include "httpRequest.h"
 #define BUFFER_SIZE 10e5
+#define CACHE_SIZE 10
+#define MULTI_THREAD 1
 static int request_uid = 0;
 namespace beast = boost::beast;
 namespace http = beast::http;
@@ -44,7 +47,7 @@ void proxy::setup_listening_socket()
         exit(EXIT_FAILURE);
     }
 }
-proxy::proxy(int listening_port) : server_port(listening_port)
+proxy::proxy(int listening_port, size_t cache_capacity) : server_port(listening_port), cache(cache_capacity)
 {
     // set status of socket as listening
     setup_listening_socket();
@@ -74,105 +77,160 @@ void proxy::accept_connection()
         uint16_t client_port = ntohs(client_addr.sin_port);
         client_connection_info request_client(client_ip, client_fd, client_port, request_uid);
         request_uid++; // update request uid
-        std::thread handle_request_thread([this, request_client]()
-                                          { this->handle_request(request_client); });
-        handle_request_thread.detach();
-        // handle_request(request_client);
+        if (MULTI_THREAD)
+        {
+            std::thread handle_request_thread([this, request_client]()
+                                              { this->handle_request(request_client); });
+            handle_request_thread.detach();
+        }
+        else
+        {
+            handle_request(request_client);
+        }
     }
 }
 int proxy::handle_request(const client_connection_info &connection_info)
 {
     vector<char> request_buffer(BUFFER_SIZE, 0);
     int status = recv(connection_info.get_to_client_fd(), request_buffer.data(), BUFFER_SIZE, 0);
-    string response_str(request_buffer.begin(), request_buffer.end());
-    //int status = recv_http_request(connection_info.get_to_client_fd(),response_str);
-    // receive correctly
-    // parse http request string to boost::http_request
-    http::request<http::string_body> req = parse_http_req(response_str);
+    string request_str(request_buffer.begin(), request_buffer.end());
+
+    // string request_str;
+    // int status = recv_http_request(connection_info.get_to_client_fd(),request_str);
+    //  receive correctly
+    //  parse http request string to boost::http_request
+    http::request<http::string_body> req;
+    try
+    { 
+        req = parse_http_req(request_str);
+    }
+    catch (runtime_error &e)
+    {
+        cout << e.what() << endl;
+        return -1;
+    }
     // std::cout << "Method: " << req.method_string() << "\n";              // GET
     // std::cout << "Target: " << req.target() << "\n";                     // /index.html
     // std::cout << "Version: " << req.version() << "\n";                   // 11 (表示 HTTP/1.1)
     // std::cout << "Host: " << req[http::field::host] << "\n";             // www.example.com
     // std::cout << "User-Agent: " << req[http::field::user_agent] << "\n"; // Mozilla/5.0
     // std::cout << "Connection: " << req[http::field::connection] << "\n"; // keep-alive
-    if(req.method_string() == "GET"){
-        handle_get(req,connection_info);
+    if (req.method_string() == "GET")
+    {
+        handle_get(req, connection_info);
     }
-    else if(req.method_string() == "POST"){
-        handle_post(req,connection_info);
+    else if (req.method_string() == "POST")
+    {
+        handle_post(req, connection_info);
     }
-    else if(req.method_string() == "CONNECT"){
-        handle_connect(req,connection_info);
+    else if (req.method_string() == "CONNECT")
+    {
+        handle_connect(req, connection_info);
     }
     return status;
 }
-//return a server fd to server
-int proxy::connect_to_send_request(const http::request<http::string_body> &req, bool if_https){
-    std::string host = req[boost::beast::http::field::host]; //this field have had port 
-    std::string port = if_https ? "443" : "80"; // default port 80 for http request, 443 for https connect method
+// return a server fd to server
+int proxy::connect_to_send_request(const http::request<http::string_body> &req, bool if_https)
+{
+    std::string host = req[boost::beast::http::field::host]; // this field have had port
+    std::string port = if_https ? "443" : "80";              // default port 80 for http request, 443 for https connect method
     size_t colon_pos = host.find(':');
     if (colon_pos != std::string::npos)
     {
         port = host.substr(colon_pos + 1); // analyze target port
         host = host.substr(0, colon_pos);  // analyze target ip
     }
-    int to_real_server_fd = connect_to_server(host,atoi(port.c_str()));
+    int to_real_server_fd = connect_to_server(host, atoi(port.c_str()));
     // send_http_request(to_real_server_fd,req);
     return to_real_server_fd;
-
-
 }
-void proxy::handle_get(http::request<http::string_body> &req,const client_connection_info &client_info)
+void proxy::handle_get(http::request<http::string_body> &req, const client_connection_info &client_info)
 {
-    // parse request and get field we need
+    // parse request and get url
+    string url;
+
+    try
+    {
+        url = getFullUrl(req);
+    }
+    catch (runtime_error &e)
+    {
+        // log the error
+        return;
+    }
+    modify_request(req); // modify connection strategy of request to close
+    // cout << url << endl;
+    // to be done: client can send request that "I don't want get it from cache",
+    // we need to parse the request and find it
     // find from cache
-    // if exist, return to user
-    // if exist but expired, do something
-
-    // if not exist, request from server
+    shared_ptr<http::response<http::string_body>> response_ptr = NULL;
+    bool needRevalidation = client_need_revalidation(req); // find if client's request says we need revalidation
+    int cache_status = cache.try_get_data(url, needRevalidation, response_ptr);
+    // if exist and not expired and don't need revalidation, send back to client
+    if (cache_status == CAN_RETURN_DIRECTLY)
+    {
+        send_http_response(client_info.get_to_client_fd(), *(response_ptr.get()));
+        return;
+    }
     int to_real_server_fd = connect_to_send_request(req, false);
-    modify_request(req);
-    send_http_request(to_real_server_fd,req);
-    // get the response
-    string response_str;
-   
-    //status is the length of http response
-    int status = recv_http_response(to_real_server_fd,response_str);
-    
-    // cout << "response length " << response_str.length() << endl;
-    // cout << response_str << endl;
-    // close(to_real_server_fd);
-    // store it in cache(haven't finished)
+    if (cache_status == NOT_EXIST)
+    {
+        // cache entry doesn't exist, fetch it from server
+        int send_status = send_http_request(to_real_server_fd, req);
+        if (send_status != 0)
+        {
+            cerr << "send request to server error" << endl;
+            return;
+        }
+        // get response from server
+        string response_str;
+        int recv_status = recv_http_response(to_real_server_fd, response_str);
+        if (recv_status < 0)
+        {
+            cerr << "receive response from server error in get" << endl;
+            return;
+        }
+        // add it to my cache
+        http::response<http::string_body> myresponse = parse_http_response(response_str);
+        cache.put(url, make_shared<http::response<http::string_body>>(myresponse));
+        //send back to client
+        send_http_response(client_info.get_to_client_fd(), response_str);
+    }
+    else if (cache_status == NEED_REVALIDATION)
+    {
+        //send validate request to server
 
-    // send response back to client
-    send_http_response(client_info.get_to_client_fd(),response_str);
-    // close(client_info.get_to_client_fd());
-    
+        //get response from server, if it's 302, replace it with 200
 
+        //update cache
+
+        //send back to server
+
+    }
 }
-void proxy::handle_post(http::request<http::string_body> &req,const client_connection_info &client_info)
+void proxy::handle_post(http::request<http::string_body> &req, const client_connection_info &client_info)
 {
-   
+
     // request from server
     int to_real_server_fd = connect_to_send_request(req, false);
     modify_request(req);
-    send_http_request(to_real_server_fd,req);
+    send_http_request(to_real_server_fd, req);
     // get the response
     string response_str;
-    
-    //status is the length of http response
-    int status = recv_http_response(to_real_server_fd,response_str);
+
+    // status is the length of http response
+    int status = recv_http_response(to_real_server_fd, response_str);
     // cout << "response length " << response_str.length() << endl;
     // cout << response_str << endl;
     // close(to_real_server_fd);
-  
+
     // send response back to client
-    send_http_response(client_info.get_to_client_fd(),response_str);
+    send_http_response(client_info.get_to_client_fd(), response_str);
     // close(client_info.get_to_client_fd());
 }
 
-
-void proxy::handle_connect(http::request<http::string_body> &req,const client_connection_info &client_info){
+void proxy::handle_connect(http::request<http::string_body> &req, const client_connection_info &client_info)
+{
     // request from server
     int to_real_server_fd = connect_to_send_request(req, true);
     // send msg to client: 200 OK
@@ -181,25 +239,27 @@ void proxy::handle_connect(http::request<http::string_body> &req,const client_co
     send(to_client_real_fd, ok_msg.data(), ok_msg.length(), 0);
     fd_set fds;
     int client_fd = client_info.get_to_client_fd();
-    int nfds = max(client_fd, to_real_server_fd) ;
+    int nfds = max(client_fd, to_real_server_fd);
 
     bool flag = true;
-    while(flag){
+    while (flag)
+    {
         FD_ZERO(&fds);
         FD_SET(to_real_server_fd, &fds);
         FD_SET(client_fd, &fds);
-        select(nfds + 1,&fds, NULL, NULL, NULL);
+        select(nfds + 1, &fds, NULL, NULL, NULL);
         vector<int> read_fd_set{client_fd, to_real_server_fd};
-       
-        for(int i = 0 ; i < 2 ; i ++){
-            if(FD_ISSET(read_fd_set[i], &fds)){
-                
-                forward_data_once(read_fd_set[i],read_fd_set[1 - i]);
+
+        for (int i = 0; i < 2; i++)
+        {
+            if (FD_ISSET(read_fd_set[i], &fds))
+            {
+
+                forward_data_once(read_fd_set[i], read_fd_set[1 - i]);
             }
-        } 
+        }
     }
 }
-
 
 client_connection_info::client_connection_info(string client_host, int whichfd, int client_port, int request_id) : client_host(client_host), to_client_fd(whichfd), client_side_port(client_port), request_id(request_id)
 {
@@ -207,6 +267,6 @@ client_connection_info::client_connection_info(string client_host, int whichfd, 
 
 int main()
 {
-    proxy p(12345);
+    proxy p(12345, CACHE_SIZE);
     return 0;
 }

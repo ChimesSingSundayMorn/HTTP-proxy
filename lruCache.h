@@ -2,7 +2,8 @@
 #include <list>
 #include <unordered_map>
 #include<mutex>
-
+#ifndef LRU_CACHE
+#define LRU_CACHE
 template <typename K, typename V>
 class LRUCache {
 public:
@@ -13,7 +14,7 @@ public:
         auto it = cache_map_.find(key);
         if (it == cache_map_.end()) {
             // Key not found in cache
-            return V();
+            return NULL;
         }
 
         // Move the accessed item to the front of the list (most recently used)
@@ -50,7 +51,7 @@ public:
         auto it = cache_map_.find(key);
         if (it == cache_map_.end()) {
             // Key not found in cache
-            return V();
+            return NULL;
         }
 
         // Return the value associated with the key without modifying its position
@@ -69,6 +70,8 @@ private:
     size_t capacity_;
     std::list<std::pair<K, V>> cache_list_;
     std::unordered_map<K, typename std::list<std::pair<K, V>>::iterator> cache_map_;
+protected:
     mutable std::mutex mutex_;
 };
+#endif
 

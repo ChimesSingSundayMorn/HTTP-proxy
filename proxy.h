@@ -5,8 +5,12 @@
 #include <unistd.h>
 #include <vector>
 #include"netutil.h"
+#include "proxyCache.h"
 using namespace std;
 #define MAX_CLIENT 20
+
+#ifndef PROXY
+#define PROXY
 class client_connection_info
 {
 private:
@@ -30,6 +34,7 @@ public:
         return request_id;
     }
 };
+
 class proxy
 {
 private:
@@ -38,14 +43,16 @@ private:
 
     void setup_listening_socket();
     void accept_connection(); // each connection represents a http request, use "short-lived connection"
-   
+    proxyCache cache;
     int connect_to_send_request(const http::request<http::string_body> &req, bool is_https); 
     //get the target server by analyzing the request send by client, connect to real server
     void handle_get(http::request<http::string_body> &req,const client_connection_info &client_info);   //handle get request
     void handle_post(http::request<http::string_body> &req,const client_connection_info &client_info);  // handle post request
     void handle_connect(http::request<http::string_body> &req,const client_connection_info &client_info);  // handle connect request
+    bool revalidate(http::request<http::string_body> &req);
 public:
-    proxy(int listening_port);
+    proxy(int listening_port,size_t cache_capacity);
     int handle_request(const client_connection_info &connection_info); // handle request
     
 };
+#endif

@@ -1,12 +1,125 @@
 #include "lruCache.h"
-#include<string>
-#include "netutil.h"
+#include <string>
+#include <boost/beast/core.hpp>
+#include <boost/beast/http.hpp>
+#include <boost/asio.hpp>
+#ifndef PROXY_CACHE
+#define PROXY_CACHE
+#define NOT_EXIST -1
+#define NEED_REVALIDATION -2
+#define CAN_RETURN_DIRECTLY 0
 using namespace std;
 namespace beast = boost::beast;
 namespace http = beast::http;
 namespace asio = boost::asio;
-class proxyCache:public LRUCache<string,http::response<http::string_body>>
+// key: url, value http response
+class proxyCache : public LRUCache<string, shared_ptr<http::response<http::string_body>>>
 {
 public:
-    
+    proxyCache(size_t capacity) : LRUCache(capacity)
+    {
+    }
+    //decide whether 
+    int try_get_data(const string &url,bool need_revalidation,shared_ptr<http::response<http::string_body>> &res_req){
+        // std::lock_guard<std::mutex> lock(mutex_);
+        if(!checkIfExist(url)){
+            //resource doesn't exist in cache
+            return NOT_EXIST;
+        }
+        if(need_revalidation){
+            return NEED_REVALIDATION;
+        }
+        //if expire, return NULL
+        if(checkIfExpire(url)){
+           return NEED_REVALIDATION; 
+        }
+
+        res_req = get(url);
+        return CAN_RETURN_DIRECTLY;
+
+    }
+
+private:
+    /**
+     * check if get request exist in cache
+     */
+    bool checkIfExist(const string &url)
+    {
+        return peek(url) != NULL;
+    }
+    /**
+     * check if a cache entry is expired
+     */
+    bool checkIfExpire(const string &url)
+    {
+        if(!checkIfExist(url)) //response must exist
+        {
+            return true;  
+        }
+        auto corresponding_response = peek(url);     // find the corresponding http response pointer
+        auto now = std::chrono::system_clock::now(); // get current time
+
+        // check Cache-Control: max-age
+        auto cache_control_it = corresponding_response->find(http::field::cache_control);
+        if (cache_control_it != corresponding_response->end())
+        {
+            std::string cache_control = string((cache_control_it->value()));
+            // if we have max-age
+            size_t max_age_pos = cache_control.find("max-age=");
+            // if we have max age field, we must ignore expire field
+            if (max_age_pos != std::string::npos)
+            {
+                // extract value of max_age_pos
+                size_t max_age_end = cache_control.find(',', max_age_pos);
+                std::string max_age_str = cache_control.substr(max_age_pos + 8, max_age_end - (max_age_pos + 8));
+                int max_age = std::stoi(max_age_str);
+
+                // get the time respond was created and sent by the server
+                auto date_it = corresponding_response->find(http::field::date);
+                if (date_it != corresponding_response->end())
+                {
+                    std::string date_str = string(date_it->value());
+                    std::tm tm = {};
+                    strptime(date_str.c_str(), "%a, %d %b %Y %H:%M:%S GMT", &tm);
+                    auto response_time = std::chrono::system_clock::from_time_t(std::mktime(&tm));
+
+                    // check if expire
+                    auto expiration_time = response_time + std::chrono::seconds(max_age);
+                    if (now > expiration_time)
+                    {
+                        return true; // expired
+                    }
+                    else
+                    {
+                        return false; // haven't expired
+                    }
+                }
+                else
+                {
+                    return true; // if date is null, it's a undefined error, we recognize as it's expired
+                }
+            }
+        }
+
+        // check expire
+        auto expires_it = corresponding_response->find(http::field::expires);
+        if (expires_it != corresponding_response->end())
+        {
+            std::string expires_str = string(expires_it->value());
+            std::tm tm = {};
+            strptime(expires_str.c_str(), "%a, %d %b %Y %H:%M:%S GMT", &tm);
+            auto expiration_time = std::chrono::system_clock::from_time_t(std::mktime(&tm));
+
+            if (now > expiration_time)
+            {
+                return true; // expired
+            }
+            else
+            {
+                return false; // haven't expired
+            }
+        }
+        return false;  
+    }
 };
+#endif

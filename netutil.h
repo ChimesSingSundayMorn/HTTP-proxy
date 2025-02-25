@@ -4,7 +4,7 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 #include <string>
-#include<netdb.h>
+#include <netdb.h>
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/asio.hpp>
@@ -13,10 +13,12 @@ using namespace std;
 namespace beast = boost::beast;
 namespace http = beast::http;
 namespace asio = boost::asio;
+#ifndef NET_UTIL
+#define NET_UTIL
 int connect_to_server(string server_ip, int server_port)
 {
     struct sockaddr_in server_addr;
-    //get ip by hostname
+    // get ip by hostname
     struct hostent *host = gethostbyname(server_ip.c_str());
     if (host == nullptr)
     {
@@ -27,7 +29,7 @@ int connect_to_server(string server_ip, int server_port)
     inet_ntop(AF_INET, host->h_addr_list[0], ip, sizeof(ip));
     // create socket
     int to_server_fd = socket(AF_INET, SOCK_STREAM, 0);
-    
+
     if (to_server_fd < 0)
     {
         perror("Socket failed");
@@ -37,7 +39,7 @@ int connect_to_server(string server_ip, int server_port)
     // connect to server
     server_addr.sin_family = AF_INET;
     server_addr.sin_port = htons(server_port);
-    inet_pton(AF_INET,ip, &server_addr.sin_addr);
+    inet_pton(AF_INET, ip, &server_addr.sin_addr);
 
     if (::connect(to_server_fd, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0)
     {
@@ -49,39 +51,47 @@ int connect_to_server(string server_ip, int server_port)
     return to_server_fd;
 }
 
-http::request<http::string_body> parse_http_req (const string & request_data) {
+http::request<http::string_body> parse_http_req(const string &request_data)
+{
     http::request_parser<http::string_body> parser;
     beast::error_code ec;
     parser.put(asio::buffer(request_data), ec);
     // cout << request_data;
-    if (ec) {
-       // throw std::runtime_error("Failed to parse HTTP request: " + ec.message());
+    if (ec)
+    {
+        throw std::runtime_error("Failed to parse HTTP request: " + ec.message());
     }
     return parser.release();
 }
-int send_http_request(int to_server_fd, const http::request<http::string_body> &req){
-    std::ostringstream oss;
-    oss << req;
-    std::string req_str = oss.str();
-    // cout << "size 1 : " << req_str.length() << endl;
-    // cout << req_str << endl;
-    int status = send(to_server_fd,req_str.data(),req_str.length(),0);
-    if(status < 0){
-        std::cerr << "send http request to server failed" << endl;
-        return -1;
+http::response<http::string_body> parse_http_response(const string &responseStr)
+{
+    http::response_parser<http::string_body> parser;
+    boost::beast::error_code ec;
+
+    parser.eager(true);  // 允许立即解析 body
+    parser.put(boost::asio::buffer(responseStr), ec);
+
+    if (ec || !parser.is_done()) { // 确保解析完成
+        throw std::runtime_error("Failed to parse HTTP response: " + ec.message());
     }
-    return 0;
+
+    return parser.release();
+
 }
 
+
 // overload
-int send_http_request(int sockfd, const string &request) {
+int send_http_request(int sockfd, const string &request)
+{
     size_t total_sent = 0;
     size_t request_len = request.length();
-    
-    while (total_sent < request_len) {
+
+    while (total_sent < request_len)
+    {
         int sent_bytes = send(sockfd, request.data() + total_sent, request_len - total_sent, 0);
-        
-        if (sent_bytes < 0) {
+
+        if (sent_bytes < 0)
+        {
             std::cerr << "Error: send HTTP request failed" << std::endl;
             return -1; // 发送失败
         }
@@ -89,7 +99,22 @@ int send_http_request(int sockfd, const string &request) {
         total_sent += sent_bytes;
     }
 
-    return 0; // 发送成功
+    return 0; // send success
+}
+int send_http_request(int to_server_fd, const http::request<http::string_body> &req)
+{
+    std::ostringstream oss;
+    oss << req;
+    std::string req_str = oss.str();
+    // cout << "size 1 : " << req_str.length() << endl;
+    // cout << req_str << endl;
+    // int status = send(to_server_fd, req_str.data(), req_str.length(), 0);
+    // if (status < 0)
+    // {
+    //     std::cerr << "send http request to server failed" << endl;
+    //     return -1;
+    // }
+    return send_http_request(to_server_fd,req_str);
 }
 
 /**
@@ -97,19 +122,23 @@ int send_http_request(int sockfd, const string &request) {
  * return value: status
  * get response from parameter "response"
  */
-int recv_http_response(int receive_fd, string &response){
+int recv_http_response(int receive_fd, string &response)
+{
     vector<char> response_buffer(BUFFER_SIZE, 0);
     response.clear();
     // int total_len = 0;
-    size_t check_pos = 0; //record last time check position
-    while (true) {
+    size_t check_pos = 0; // record last time check position
+    while (true)
+    {
         int status = recv(receive_fd, response_buffer.data(), BUFFER_SIZE, 0);
 
-        if (status < 0) {
+        if (status < 0)
+        {
             // std::cerr << "Error: proxy receive failed" << std::endl;
             return -1;
-        } 
-        else if (status == 0) {
+        }
+        else if (status == 0)
+        {
             // std::cerr << "recv_http_request error: Client disconnected (fd: " << receive_fd << ")" << std::endl;
             return 0;
         }
@@ -119,29 +148,34 @@ int recv_http_response(int receive_fd, string &response){
         // cout << "response: " << response << endl;
         // total_len += status;
         // check if receive
-        if (response.find("\r\n0\r\n",check_pos) != string::npos) {
+        if (response.find("\r\n0\r\n", check_pos) != string::npos)
+        {
             // cout << "IS END!" << endl;
             break;
         }
-        //optimize, check new chunk, instead of checking the whole string
+        // optimize, check new chunk, instead of checking the whole string
         check_pos = response.size();
     }
 
     return response.size();
 }
 
-int recv_http_request(int receive_fd, string &request) {
+int recv_http_request(int receive_fd, string &request)
+{
     vector<char> request_buffer(BUFFER_SIZE, 0);
     request.clear();
     size_t check_pos = 0;
-    while (true) {
+    while (true)
+    {
         int status = recv(receive_fd, request_buffer.data(), BUFFER_SIZE, 0);
-        
-        if (status < 0) {
+
+        if (status < 0)
+        {
             std::cerr << "Error: proxy receive failed" << std::endl;
             return -1;
-        } 
-        else if (status == 0) {
+        }
+        else if (status == 0) //that's a normal case, because we use while loop
+        {
             // std::cerr << "recv_http_request error: Client disconnected (fd: " << receive_fd << ")" << std::endl;
             return 0;
         }
@@ -149,8 +183,8 @@ int recv_http_request(int receive_fd, string &request) {
         // 追加收到的数据
         request.append(request_buffer.begin(), request_buffer.begin() + status);
 
-        
-        if (request.find("\r\n0\r\n",check_pos) != string::npos) {
+        if (request.find("\r\n0\r\n", check_pos) != string::npos)
+        {
             // cout << "IS END!" << endl;
             break;
         }
@@ -160,15 +194,17 @@ int recv_http_request(int receive_fd, string &request) {
     return request.size();
 }
 
-
-int send_http_response(int sockfd,const string &response){
+int send_http_response(int sockfd, const string &response)
+{
     size_t total_sent = 0;
     size_t request_len = response.length();
-    
-    while (total_sent < request_len) {
+
+    while (total_sent < request_len)
+    {
         int sent_bytes = send(sockfd, response.data() + total_sent, request_len - total_sent, 0);
-        
-        if (sent_bytes < 0) {
+
+        if (sent_bytes < 0)
+        {
             std::cerr << "Error: send HTTP request failed" << std::endl;
             return -1; // 发送失败
         }
@@ -178,28 +214,85 @@ int send_http_response(int sockfd,const string &response){
 
     return 0; // 发送成功
 }
-void forward_data_once(int from_fd, int to_fd) {
-    vector<char> buffer(65536,0);
-    int len_recv = recv(from_fd,buffer.data(),buffer.size(),0);
-    if(len_recv <= 0){
+// overload
+int send_http_response(int to_server_fd, const http::response<http::string_body> &req)
+{
+    std::ostringstream oss;
+    oss << req;
+    std::string req_str = oss.str();
+    // cout << "size 1 : " << req_str.length() << endl;
+    // cout << req_str << endl;
+    // int status = send(to_server_fd, req_str.data(), req_str.length(), 0);
+    // if (status < 0)
+    // {
+    //     std::cerr << "send http response" << endl;
+    //     return -1;
+    // }
+    return send_http_response(to_server_fd,req_str);
+}
+void forward_data_once(int from_fd, int to_fd)
+{
+    vector<char> buffer(65536, 0);
+    int len_recv = recv(from_fd, buffer.data(), buffer.size(), 0);
+    if (len_recv <= 0)
+    {
         return;
     }
-    int len_send = send(to_fd,buffer.data(),len_recv,0);
-    if(len_send <= 0){
+    int len_send = send(to_fd, buffer.data(), len_recv, 0);
+    if (len_send <= 0)
+    {
         return;
     }
 }
-//change connection type from keep-alive to close
-void modify_response(http::response<http::string_body> &res) {
+// change connection type from keep-alive to close
+void modify_response(http::response<http::string_body> &res)
+{
     if (res[http::field::connection] == "keep-alive")
-    // if (res[http::field::connection] == "keep-alive") {
+        // if (res[http::field::connection] == "keep-alive") {
         res.set(http::field::connection, "close");
     // }
 }
-void modify_request(http::request<http::string_body> &res) {
+void modify_request(http::request<http::string_body> &res)
+{
     // if (res[http::field::connection] == "keep-alive") {
-        res.set(http::field::connection, "close");
+    res.set(http::field::connection, "close");
     // }
 }
+std::string getFullUrl(const http::request<http::string_body> &req, const std::string &protocol = "http")
+{
+    // 获取 Host 头字段
+    auto host_it = req.find(http::field::host);
+    if (host_it == req.end())
+    {
+        throw std::runtime_error("Host header is missing");
+    }
 
+    std::string host = string(host_it->value());
 
+    // acquire target
+    std::string target = req.target();
+
+    // construct full URL
+    std::string url = protocol + "://" + host + " " + target;
+    return url;
+}
+// parse http request, find if client's request require cache to revalidate
+bool client_need_revalidation(const http::request<http::string_body> &req)
+{
+    auto cache_control_it = req.find(http::field::cache_control);
+    if (cache_control_it == req.end())
+    {
+        return false;
+    }
+    string cache_control_info = string(cache_control_it->value());
+    if (cache_control_info.find("max-age=0") != string::npos 
+    || cache_control_info.find("no-store") != string::npos 
+    || cache_control_info.find("no-cache") != string::npos
+    ||cache_control_info.find("must-revalidate") != string::npos)
+    {
+        return true;
+    }
+    return false;
+}
+
+#endif

@@ -6,6 +6,7 @@
 #include <vector>
 #include"netutil.h"
 #include "proxyCache.h"
+#include "logger.h"
 using namespace std;
 #define MAX_CLIENT 20
 
@@ -51,8 +52,9 @@ private:
     void handle_connect(http::request<http::string_body> &req,const client_connection_info &client_info);  // handle connect request
     http::request<http::string_body> compose_revalidate_request(const http::response<http::string_body> &old_response, const http::request<http::string_body> &old_request);  //compose a revalidate request 
     http::response<http::string_body> recv_revalidate_response(int which_fd);
+    logger logger;
 public:
-    proxy(int listening_port,size_t cache_capacity);
+    proxy(int listening_port,size_t cache_capacity,const string &log_path);
     int handle_request(const client_connection_info &connection_info); // handle requests
     
 };

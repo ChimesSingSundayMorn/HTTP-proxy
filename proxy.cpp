@@ -47,8 +47,11 @@ void proxy::setup_listening_socket()
         exit(EXIT_FAILURE);
     }
 }
-proxy::proxy(int listening_port, size_t cache_capacity) : server_port(listening_port), cache(cache_capacity)
+proxy::proxy(int listening_port, size_t cache_capacity,const string &log_path) : server_port(listening_port), cache(cache_capacity)
+,logger(log_path)
 {
+    //set logger
+
     // set status of socket as listening
     setup_listening_socket();
     // wait for client connection
@@ -176,6 +179,7 @@ void proxy::handle_get(http::request<http::string_body> &req, const client_conne
     // if exist and not expired and don't need revalidation, send back to client
     if (cache_status == CAN_RETURN_DIRECTLY)
     {
+        logger.log(to_string(request_uid) + ": in cache, valid");
         send_http_response(client_info.get_to_client_fd(), *(response_ptr.get()));
         return;
     }
@@ -183,6 +187,7 @@ void proxy::handle_get(http::request<http::string_body> &req, const client_conne
     if (cache_status == NOT_EXIST)
     {
         // cache entry doesn't exist, fetch it from server
+        logger.log(to_string(request_uid) + ": not in cache");
         int send_status = send_http_request(to_real_server_fd, req);
         if (send_status != 0)
         {
@@ -205,6 +210,7 @@ void proxy::handle_get(http::request<http::string_body> &req, const client_conne
     }
     else if (cache_status == NEED_REVALIDATION)
     {
+        cout << "revalidation phase" << endl;
         //compose revalidate request 
         auto revalidate_request = compose_revalidate_request(*(response_ptr.get()),req);
         //danger: what if response in cache doesn't have enough information?(no etag or no last-modified)
@@ -216,12 +222,14 @@ void proxy::handle_get(http::request<http::string_body> &req, const client_conne
         auto revalidate_response = recv_revalidate_response(to_real_server_fd);
         //if it's 200 and we don't have private cache-control in our request, update cache
         auto response_status = revalidate_response.result();
+        // cout << response_status << endl;
         if(response_status == http::status::ok){
             cache.put(url,make_shared<http::response<http::string_body>>(revalidate_response));
             send_http_response(client_info.get_to_client_fd(),revalidate_response);
             return;
         }
         else if(response_status == http::status::not_modified){
+            //need to modify expire date in cache
             send_http_response(client_info.get_to_client_fd(),*(response_ptr.get()));
             return;
         }
@@ -317,6 +325,6 @@ client_connection_info::client_connection_info(string client_host, int whichfd, 
 
 int main()
 {
-    proxy p(12345, CACHE_SIZE);
+    proxy p(12345, CACHE_SIZE,"./log.txt");
     return 0;
 }

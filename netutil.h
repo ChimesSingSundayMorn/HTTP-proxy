@@ -60,7 +60,7 @@ http::request<http::string_body> parse_http_req(const string &request_data)
     // cout << request_data;
     if (ec)
     {
-        cout << request_data << endl;
+        // cout << request_data << endl;
         throw std::runtime_error("Failed to parse HTTP request: " + ec.message());
     }
     return parser.release();

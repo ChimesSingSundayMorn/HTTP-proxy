@@ -229,8 +229,11 @@ void proxy::handle_get(http::request<http::string_body> &req, const client_conne
             return;
         }
         else if(response_status == http::status::not_modified){
-            //need to modify expire date in cache
+            
             send_http_response(client_info.get_to_client_fd(),*(response_ptr.get()));
+            //need to modify expire date in cache
+            cache.put(url,make_shared<http::response<http::string_body>>(revalidate_response)); //also need to update cache
+            //because we need to update modified-since and maxage
             return;
         }
         //send back to client

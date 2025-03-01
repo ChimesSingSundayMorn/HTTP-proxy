@@ -57,7 +57,7 @@ private:
     void cache_response(const string &url,const http::response<http::string_body> &resp,int req_id);
     void send_response_back_to_client(int which_fd,int req_id, const http::response<http::string_body> &resp);
     std::atomic<int> request_uid{0};
-    logger logger;
+    Logger logger;
     ThreadPool<THREAD_NUM> thread_pool;
 public:
     proxy(int listening_port,size_t cache_capacity,const string &log_path);

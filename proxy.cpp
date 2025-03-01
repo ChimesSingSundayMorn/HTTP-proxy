@@ -178,7 +178,7 @@ int proxy::handle_request(const client_connection_info &connection_info)
 // return a server fd to server
 int proxy::connect_to_send_request(const http::request<http::string_body> &req, bool if_https)
 {
-    std::string host = req[boost::beast::http::field::host]; // this field have had port
+    std::string host = string(req[boost::beast::http::field::host]); // this field have had port
     std::string port = if_https ? "443" : "80";              // default port 80 for http request, 443 for https connect method
     size_t colon_pos = host.find(':');
     if (colon_pos != std::string::npos)
@@ -197,7 +197,7 @@ void proxy::send_response_back_to_client(int which_fd,int req_id, const http::re
     // string status_code = "1.1";
     std::string http_version = "HTTP/" + std::to_string(res.version() / 10) + "." + std::to_string(res.version() % 10);
     std::string status_code = std::to_string(static_cast<int>(res.result()));
-    std::string reason = res.reason();
+    std::string reason = string(res.reason());
 
     // 拼接响应行
     std::string response_line = http_version + " " + status_code + " " + reason;
@@ -360,7 +360,7 @@ void proxy::cache_response(const string &url, const http::response<http::string_
     if (expires_ptr != resp.end())
     {
         // if expired is assigned
-        std::string expires_time = expires_ptr->value();
+        std::string expires_time = string(expires_ptr->value());
         logger.log(to_string(req_id) + ": cached, expires at " + expires_time);
     }
 }

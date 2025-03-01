@@ -5,11 +5,11 @@
 using namespace std;
 #ifndef LOGGER_H
 #define LOGGER_H
-class logger{
+class Logger{
 public:
     
-    logger(const logger&) = delete;
-    logger& operator=(const logger&) = delete;
+    Logger(const Logger&) = delete;
+    Logger& operator=(const Logger&) = delete;
     void log(const string &log_info){
         //lock
         lock_guard<mutex> guard(mutex_lock_);
@@ -17,10 +17,10 @@ public:
         logFile << log_info << endl;
 
     }
-    logger(const string &output_path):logFile(output_path){
+    Logger(const string &output_path):logFile(output_path){
             
     }
-    ~logger() {
+    ~Logger() {
         if (logFile.is_open()) {
             logFile.close();
         }

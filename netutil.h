@@ -273,7 +273,7 @@ std::string getFullUrl(const http::request<http::string_body> &req, const std::s
     std::string host = string(host_it->value());
 
     // acquire target
-    std::string target = req.target();
+    std::string target = req.target().to_string();
 
     // construct full URL
     std::string url = protocol + "://" + host + " " + target;

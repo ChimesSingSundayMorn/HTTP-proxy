@@ -10,7 +10,7 @@
 #include"ThreadPool.h"
 using namespace std;
 #define MAX_CLIENT 20
-#define THREAD_NUM 10
+#define THREAD_NUM 40
 #ifndef PROXY
 #define PROXY
 class client_connection_info

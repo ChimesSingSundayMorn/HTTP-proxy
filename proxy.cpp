@@ -8,6 +8,10 @@
 namespace beast = boost::beast;
 namespace http = beast::http;
 namespace asio = boost::asio;
+
+
+mutex mutex_lock_;
+
 void proxy::setup_listening_socket()
 {
     struct sockaddr_in server_addr, player_addr;
@@ -83,10 +87,10 @@ void proxy::accept_connection()
         {
             try
             {
-                std::thread handle_request_thread([this, request_client]()
-                                                  { this->handle_request(request_client); });
-                handle_request_thread.detach();
-                // thread_pool.AddJob([this,request_client](){handle_request(request_client);});
+                // std::thread handle_request_thread([this, request_client]()
+                //                                   { this->handle_request(request_client); });
+                // handle_request_thread.detach();
+                thread_pool.AddJob([this,request_client](){handle_request(request_client);});
             }
             // create a thread to handle request
             catch (runtime_error &e)
@@ -165,6 +169,8 @@ int proxy::handle_request(const client_connection_info &connection_info)
         else if (req.method_string() == "CONNECT")
         {
             handle_connect(req, connection_info);
+        } else {
+
         }
     }
     catch(runtime_error &e){
@@ -251,7 +257,7 @@ void proxy::handle_get(http::request<http::string_body> &req, const client_conne
         return;
     }
     
-    
+    // connection establish success
     if (cache_status == NOT_EXIST)
     {
         // cache entry doesn't exist, fetch it from server
@@ -275,6 +281,7 @@ void proxy::handle_get(http::request<http::string_body> &req, const client_conne
         cache.put(url, make_shared<http::response<http::string_body>>(myresponse));
         // send back to client
         send_response_back_to_client(client_info.get_to_client_fd(),client_info.get_request_id(),myresponse);
+        close(to_real_server_fd);
     }
     else if (cache_status == NEED_REVALIDATION)
     {
@@ -296,6 +303,7 @@ void proxy::handle_get(http::request<http::string_body> &req, const client_conne
             // we can't directly put it into cache, verify it first
             cache_response(url, revalidate_response, client_info.get_request_id());
             send_response_back_to_client(client_info.get_to_client_fd(),client_info.get_request_id() ,revalidate_response);
+            close(to_real_server_fd);
             return;
         }
         else if (response_status == http::status::not_modified)
@@ -306,6 +314,7 @@ void proxy::handle_get(http::request<http::string_body> &req, const client_conne
             // need to modify expire date in cache
             cache.put(url, make_shared<http::response<http::string_body>>(revalidate_response)); // also need to update cache
             // because we need to update modified-since and maxage
+            close(to_real_server_fd);
             return;
         }
         // send back to client
@@ -313,6 +322,7 @@ void proxy::handle_get(http::request<http::string_body> &req, const client_conne
         {
             // error status
             throw runtime_error("Revalidation got invalid status");
+            close(to_real_server_fd);
             return;
         }
     }
@@ -384,6 +394,7 @@ void proxy::handle_post(http::request<http::string_body> &req, const client_conn
     auto response = parse_http_response(response_str);
     send_response_back_to_client(client_info.get_to_client_fd(),client_info.get_request_id(),response);
     // close(client_info.get_to_client_fd());
+    close(to_real_server_fd);
 }
 
 void proxy::handle_connect(http::request<http::string_body> &req, const client_connection_info &client_info)
@@ -410,7 +421,6 @@ void proxy::handle_connect(http::request<http::string_body> &req, const client_c
         FD_ZERO(&fds);
         FD_SET(to_real_server_fd, &fds);
         FD_SET(client_fd, &fds);
-
         int status = select(nfds + 1, &fds, NULL, NULL, NULL);
         if (status == 0)
         {
@@ -418,23 +428,26 @@ void proxy::handle_connect(http::request<http::string_body> &req, const client_c
         }
         else if (status == -1)
         {
-            logger.log(to_string(client_info.get_request_id()) + "select error in connect");
             break;
         }
-        vector<int> read_fd_set{client_fd, to_real_server_fd};
-
-        for (int i = 0; i < 2; i++)
-        {
-            if (FD_ISSET(read_fd_set[i], &fds))
+        // In CONNECT mode, the client controls the tunnel's lifetime.
+        // We must check client_fd first so that if the client disconnects (recv <= 0),
+        // we immediately exit the loop. Checking the server first may miss the client's disconnect,
+        // keeping the thread occupied.
+        if (FD_ISSET(client_fd, &fds)) {
+            if (forward_data_once(client_fd, to_real_server_fd) == -1)
             {
-
-                if (forward_data_once(read_fd_set[i], read_fd_set[1 - i]) == -1)
-                {
-                    flag = false;
-                }
+                return;
+            }
+        }
+        if (FD_ISSET(to_real_server_fd, &fds)) {
+            if (forward_data_once(to_real_server_fd, client_fd) == -1)
+            {
+                return;
             }
         }
     }
+    //close(to_real_server_fd); Shouldn't close here!
     // logger.log(to_string(client_info.get_request_id()) + " connectiont return");
 }
 http::request<http::string_body> proxy::compose_revalidate_request(const http::response<http::string_body> &old_response,

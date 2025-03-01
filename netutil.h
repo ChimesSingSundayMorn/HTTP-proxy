@@ -236,16 +236,16 @@ int forward_data_once(int from_fd, int to_fd)
 {
     vector<char> buffer(65536, 0);
     int len_recv = recv(from_fd, buffer.data(), buffer.size(), 0);
-    if (len_recv <= 0)
+    if (len_recv <= 0) // fd closed or error
     {
         return -1;
     }
     int len_send = send(to_fd, buffer.data(), len_recv, 0);
-    if (len_send <= 0)
+    if (len_send <= 0) // fd closed or error
     {
         return -1;
     }
-    return 0;
+    return 0; // normal return, fd not closed on the other side
 }
 // change connection type from keep-alive to close
 void modify_response(http::response<http::string_body> &res)

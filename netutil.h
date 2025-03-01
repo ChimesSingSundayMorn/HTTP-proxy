@@ -24,8 +24,8 @@ int connect_to_server(string server_ip, int server_port)
     struct hostent *host = gethostbyname(server_ip.c_str());
     if (host == nullptr)
     {
-        cerr << "Error: failed to resolve hostname" << endl;
-        return 1;
+        // cerr << "Error: failed to resolve hostname" << endl;
+        throw runtime_error("can't resolve hostname");
     }
     char ip[INET_ADDRSTRLEN];
     inet_ntop(AF_INET, host->h_addr_list[0], ip, sizeof(ip));

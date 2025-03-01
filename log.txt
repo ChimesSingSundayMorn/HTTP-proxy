@@ -1,10 +1,4 @@
-1: GET http://www.notexissssst.com/ from 127.0.0.1 @ 2025-02-28 20:35:21
-1: not in cache
-1 Error Failed to parse HTTP response: need more
-2: GET http://www.notexissssst.com/ from 127.0.0.1 @ 2025-02-28 20:35:27
-2: not in cache
-2 Error Failed to parse HTTP response: need more
-3: GET http://www.notexissssst.com/ from 127.0.0.1 @ 2025-02-28 20:35:28
-3: not in cache
-3 Error Failed to parse HTTP response: need more
-4: CONNECT ads.mozilla.org:443 from 127.0.0.1 @ 2025-02-28 20:36:15
+1: GET http://www.notexissssst.com/ from 127.0.0.1 @ 2025-02-28 21:06:14
+1 Error Failed to parse HTTP response: Undefined error: 0
+2: CONNECT ads.mozilla.org:443 from 127.0.0.1 @ 2025-02-28 21:06:21
+3: CONNECT ads.mozilla.org:443 from 127.0.0.1 @ 2025-02-28 21:11:21

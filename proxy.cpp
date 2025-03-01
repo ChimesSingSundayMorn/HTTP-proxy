@@ -137,7 +137,7 @@ int proxy::handle_request(const client_connection_info &connection_info)
 
         req = parse_http_req(request_str);
     }
-    catch (runtime_error &e)
+    catch (const runtime_error &e)
     {
         string error_502 = "HTTP/1.1 502 Bad Gateway\r\n\r\n";
         auto http_502 = parse_http_response(error_502);
@@ -244,7 +244,7 @@ void proxy::handle_get(http::request<http::string_body> &req, const client_conne
         //connection established fail
         //send error back to client
     }
-    catch(runtime_error &e){
+    catch(const runtime_error &e){
         string error_502 = "HTTP/1.1 502 Bad Gateway\r\n\r\n";
         auto http_502 = parse_http_response(error_502);
         send_response_back_to_client(client_info.get_to_client_fd(),client_info.get_request_id(),http_502);

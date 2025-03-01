@@ -9,6 +9,8 @@
 #include <boost/beast/http.hpp>
 #include <boost/asio.hpp>
 #define BUFFER_SIZE 10e5
+#define CAN_CACHE 0
+#define CANNOT_CACHE 1
 using namespace std;
 namespace beast = boost::beast;
 namespace http = beast::http;
@@ -32,8 +34,8 @@ int connect_to_server(string server_ip, int server_port)
 
     if (to_server_fd < 0)
     {
-        perror("Socket failed");
-        exit(EXIT_FAILURE);
+        throw runtime_error("create socket failed");
+        // exit(EXIT_FAILURE);
     }
 
     // connect to server
@@ -43,9 +45,10 @@ int connect_to_server(string server_ip, int server_port)
 
     if (::connect(to_server_fd, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0)
     {
-        cerr << "Connection failed" << endl;
+        
         ::close(to_server_fd);
-        exit(EXIT_FAILURE);
+        throw runtime_error("connect to server error");
+        // exit(EXIT_FAILURE);
     }
     // cout << "connect to server success" << endl;
     return to_server_fd;
@@ -53,9 +56,11 @@ int connect_to_server(string server_ip, int server_port)
 
 http::request<http::string_body> parse_http_req(const string &request_data)
 {
+    // cout << request_data.size() << endl;
+    //what if we receive an empty request_data?
     http::request_parser<http::string_body> parser;
     beast::error_code ec;
-    parser.eager(true); 
+    parser.eager(true);
     parser.put(asio::buffer(request_data), ec);
     // cout << request_data;
     if (ec)
@@ -70,17 +75,16 @@ http::response<http::string_body> parse_http_response(const string &responseStr)
     http::response_parser<http::string_body> parser;
     boost::beast::error_code ec;
 
-    parser.eager(true);  // 允许立即解析 body
+    parser.eager(true); // 允许立即解析 body
     parser.put(boost::asio::buffer(responseStr), ec);
 
-    if (ec || !parser.is_done()) { // 确保解析完成
+    if (ec || !parser.is_done())
+    { // 确保解析完成
         throw std::runtime_error("Failed to parse HTTP response: " + ec.message());
     }
 
     return parser.release();
-
 }
-
 
 // overload
 int send_http_request(int sockfd, const string &request)
@@ -108,15 +112,7 @@ int send_http_request(int to_server_fd, const http::request<http::string_body> &
     std::ostringstream oss;
     oss << req;
     std::string req_str = oss.str();
-    // cout << "size 1 : " << req_str.length() << endl;
-    // cout << req_str << endl;
-    // int status = send(to_server_fd, req_str.data(), req_str.length(), 0);
-    // if (status < 0)
-    // {
-    //     std::cerr << "send http request to server failed" << endl;
-    //     return -1;
-    // }
-    return send_http_request(to_server_fd,req_str);
+    return send_http_request(to_server_fd, req_str);
 }
 
 /**
@@ -164,6 +160,7 @@ int recv_http_response(int receive_fd, string &response)
 
 int recv_http_request(int receive_fd, string &request)
 {
+    // request.clear();
     vector<char> request_buffer(BUFFER_SIZE, 0);
     request.clear();
     size_t check_pos = 0;
@@ -176,9 +173,9 @@ int recv_http_request(int receive_fd, string &request)
             std::cerr << "Error: proxy receive failed" << std::endl;
             return -1;
         }
-        else if (status == 0) //that's a normal case, because we use while loop
+        else if (status == 0) // that's a normal case, because we use while loop
         {
-            // std::cerr << "recv_http_request error: Client disconnected (fd: " << receive_fd << ")" << std::endl;
+
             return 0;
         }
 
@@ -195,6 +192,17 @@ int recv_http_request(int receive_fd, string &request)
 
     return request.size();
 }
+/**
+ * receive http request depends on different send strategy
+ * return receive length
+ * add request into param request
+ */
+// int recv_http_request_v2(int receive_fd, string &request){
+//     //receive the header
+//     //if header has content-length, receive the body of content length
+//     //else receive untill end of http request \r\n0\r\n
+
+// }
 
 int send_http_response(int sockfd, const string &response)
 {
@@ -222,36 +230,29 @@ int send_http_response(int to_server_fd, const http::response<http::string_body>
     std::ostringstream oss;
     oss << req;
     std::string req_str = oss.str();
-    // cout << "size 1 : " << req_str.length() << endl;
-    // cout << req_str << endl;
-    // int status = send(to_server_fd, req_str.data(), req_str.length(), 0);
-    // if (status < 0)
-    // {
-    //     std::cerr << "send http response" << endl;
-    //     return -1;
-    // }
-    return send_http_response(to_server_fd,req_str);
+    return send_http_response(to_server_fd, req_str);
 }
-void forward_data_once(int from_fd, int to_fd)
+int forward_data_once(int from_fd, int to_fd)
 {
     vector<char> buffer(65536, 0);
     int len_recv = recv(from_fd, buffer.data(), buffer.size(), 0);
     if (len_recv <= 0)
     {
-        return;
+        return -1;
     }
     int len_send = send(to_fd, buffer.data(), len_recv, 0);
     if (len_send <= 0)
     {
-        return;
+        return -1;
     }
+    return 0;
 }
 // change connection type from keep-alive to close
 void modify_response(http::response<http::string_body> &res)
 {
-    if (res[http::field::connection] == "keep-alive")
-        // if (res[http::field::connection] == "keep-alive") {
-        res.set(http::field::connection, "close");
+    // if (res[http::field::connection] == "keep-alive")
+    // if (res[http::field::connection] == "keep-alive") {
+    res.set(http::field::connection, "close");
     // }
 }
 void modify_request(http::request<http::string_body> &res)
@@ -262,7 +263,7 @@ void modify_request(http::request<http::string_body> &res)
 }
 std::string getFullUrl(const http::request<http::string_body> &req, const std::string &protocol = "http")
 {
-    // 获取 Host 头字段
+    // get host field
     auto host_it = req.find(http::field::host);
     if (host_it == req.end())
     {
@@ -287,14 +288,26 @@ bool client_need_revalidation(const http::request<http::string_body> &req)
         return false;
     }
     string cache_control_info = string(cache_control_it->value());
-    if (cache_control_info.find("max-age=0") != string::npos 
-    || cache_control_info.find("no-store") != string::npos 
-    || cache_control_info.find("no-cache") != string::npos
-    ||cache_control_info.find("must-revalidate") != string::npos)
-    {
+    if (cache_control_info.find("max-age=0") != string::npos || cache_control_info.find("no-store") != string::npos || cache_control_info.find("no-cache") != string::npos 
+            || cache_control_info.find("must-revalidate") != string::npos
+                    ||cache_control_info.find("private") != string::npos){
         return true;
     }
     return false;
+}
+std::string get_current_time()
+{
+    // Get the current time point
+    auto now = std::chrono::system_clock::now();
+    std::time_t now_time = std::chrono::system_clock::to_time_t(now);
+
+    // Convert to a tm structure for formatting
+    std::tm tm = *std::localtime(&now_time);
+
+    // Format the time as a string
+    char buffer[80];
+    std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", &tm);
+    return std::string(buffer);
 }
 
 #endif

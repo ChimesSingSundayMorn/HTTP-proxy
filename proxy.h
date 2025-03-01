@@ -7,9 +7,10 @@
 #include"netutil.h"
 #include "proxyCache.h"
 #include "logger.h"
+#include"ThreadPool.h"
 using namespace std;
 #define MAX_CLIENT 20
-
+#define THREAD_NUM 10
 #ifndef PROXY
 #define PROXY
 class client_connection_info
@@ -52,7 +53,12 @@ private:
     void handle_connect(http::request<http::string_body> &req,const client_connection_info &client_info);  // handle connect request
     http::request<http::string_body> compose_revalidate_request(const http::response<http::string_body> &old_response, const http::request<http::string_body> &old_request);  //compose a revalidate request 
     http::response<http::string_body> recv_revalidate_response(int which_fd);
+    void log_new_http_request(const http::request<http::string_body> &request,const client_connection_info &client_info);
+    void cache_response(const string &url,const http::response<http::string_body> &resp,int req_id);
+    void send_response_back_to_client(int which_fd,int req_id, const http::response<http::string_body> &resp);
+    std::atomic<int> request_uid{0};
     logger logger;
+    ThreadPool<THREAD_NUM> thread_pool;
 public:
     proxy(int listening_port,size_t cache_capacity,const string &log_path);
     int handle_request(const client_connection_info &connection_info); // handle requests

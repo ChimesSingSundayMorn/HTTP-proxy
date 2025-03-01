@@ -1,25 +1,10 @@
-5: not in cache
-17: not in cache
-17: not in cache
-17: not in cache
-17: not in cache
-21: not in cache
-21: not in cache
-25: in cache, valid
-29: in cache, valid
-31: not in cache
-35: not in cache
-35: not in cache
-36: in cache, valid
-38: in cache, valid
-40: not in cache
-42: not in cache
-42: not in cache
-46: not in cache
-49: in cache, valid
-50: in cache, valid
-51: in cache, valid
-52: in cache, valid
-53: not in cache
-54: in cache, valid
-55: in cache, valid
+1: GET http://www.notexissssst.com/ from 127.0.0.1 @ 2025-02-28 20:35:21
+1: not in cache
+1 Error Failed to parse HTTP response: need more
+2: GET http://www.notexissssst.com/ from 127.0.0.1 @ 2025-02-28 20:35:27
+2: not in cache
+2 Error Failed to parse HTTP response: need more
+3: GET http://www.notexissssst.com/ from 127.0.0.1 @ 2025-02-28 20:35:28
+3: not in cache
+3 Error Failed to parse HTTP response: need more
+4: CONNECT ads.mozilla.org:443 from 127.0.0.1 @ 2025-02-28 20:36:15

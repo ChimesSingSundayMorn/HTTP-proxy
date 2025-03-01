@@ -1,5 +1,5 @@
 #include "lruCache.h"
-
+#include"netutil.h"
 int main()
 {
     LRUCache<int, std::string> cache(3);
@@ -20,5 +20,6 @@ int main()
     auto three = cache.peek(3);
     std::cout << three << std::endl;
     cache.print();
+    cout << get_current_time() << endl;
     return 0;
 }

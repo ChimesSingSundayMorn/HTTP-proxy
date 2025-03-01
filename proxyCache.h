@@ -46,7 +46,7 @@ private:
      */
     bool checkIfExist(const string &url)
     {
-        return peek(url) != NULL;
+        return peek(url) != nullptr;
     }
     /**
      * check if a cache entry is expired

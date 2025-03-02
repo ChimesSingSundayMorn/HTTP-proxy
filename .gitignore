@@ -15,3 +15,5 @@ build/
 .proxy
 .test
 .client
+*.xls
+

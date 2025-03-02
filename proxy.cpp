@@ -1,6 +1,6 @@
 #include "proxy.h"
 #include <thread>
-#include "httpRequest.h"
+
 
 #define CACHE_SIZE 10
 #define MULTI_THREAD 1

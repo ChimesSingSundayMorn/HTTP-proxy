@@ -4,6 +4,8 @@
 
 #define CACHE_SIZE 10
 #define MULTI_THREAD 1
+#define STRING_502 "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n"
+#define MSG_502 "HTTP/1.1 502 Bad Gateway"
 
 namespace beast = boost::beast;
 namespace http = beast::http;
@@ -138,14 +140,14 @@ int proxy::handle_request(const client_connection_info &connection_info)
     http::request<http::string_body> req;
     try
     {
-
         req = parse_http_req(request_str);
     }
     catch (const runtime_error &e)
     {
-        string error_502 = "HTTP/1.1 502 Bad Gateway\r\n\r\n";
+        // string error_502 = "HTTP/1.1 502 Bad Gateway\r\n0\r\n";
+        auto error_502 = STRING_502;
         auto http_502 = parse_http_response(error_502);
-        send_response_back_to_client(connection_info.get_to_client_fd(),connection_info.get_request_id(),http_502);
+        send_response_back_to_client(connection_info.get_to_client_fd(),connection_info.get_request_id(),error_502, MSG_502);
         return -1;
     }
 
@@ -192,8 +194,12 @@ int proxy::connect_to_send_request(const http::request<http::string_body> &req, 
         port = host.substr(colon_pos + 1); // analyze target port
         host = host.substr(0, colon_pos);  // analyze target ip
     }
-    
-    int to_real_server_fd = connect_to_server(host, atoi(port.c_str()));
+    int to_real_server_fd;
+    try { // invalid server hostname / create server fd failed
+        to_real_server_fd = connect_to_server(host, atoi(port.c_str()));
+    } catch(const runtime_error &e){
+        throw std::runtime_error(std::string("invalid socket to server: ") + e.what());
+    }
     // send_http_request(to_real_server_fd,req);
     return to_real_server_fd;
 }
@@ -212,6 +218,14 @@ void proxy::send_response_back_to_client(int which_fd,int req_id, const http::re
         throw runtime_error("send response back to client error");
     }
     logger.log(to_string(req_id) + ": Responding " + response_line);
+}
+// overloading
+void proxy::send_response_back_to_client(int which_fd,int req_id, const char* response_str, const char* response_msg){
+    int status = send_http_response(which_fd,response_str);
+    if(status != 0){
+        throw runtime_error("send response back to client error");
+    }
+    logger.log(to_string(req_id) + ": Responding " + response_msg);
 }
 void proxy::handle_get(http::request<http::string_body> &req, const client_connection_info &client_info)
 {
@@ -251,9 +265,10 @@ void proxy::handle_get(http::request<http::string_body> &req, const client_conne
         //send error back to client
     }
     catch(const runtime_error &e){
-        string error_502 = "HTTP/1.1 502 Bad Gateway\r\n\r\n";
+        // string error_502 = "HTTP/1.1 502 Bad Gateway\r\n0\r\n";
+        auto error_502 = STRING_502;
         auto http_502 = parse_http_response(error_502);
-        send_response_back_to_client(client_info.get_to_client_fd(),client_info.get_request_id(),http_502);
+        send_response_back_to_client(client_info.get_to_client_fd(),client_info.get_request_id(),error_502,MSG_502);
         return;
     }
     
@@ -378,7 +393,20 @@ void proxy::handle_post(http::request<http::string_body> &req, const client_conn
 {
 
     // request from server
-    int to_real_server_fd = connect_to_send_request(req, false);
+    int to_real_server_fd = 0;
+    try{
+        to_real_server_fd =  connect_to_send_request(req, false);
+        //connection established fail
+        //send error back to client
+    }
+    catch(const runtime_error &e){
+        // string error_502 = "HTTP/1.1 502 Bad Gateway\r\n0\r\n";
+        auto error_502 = STRING_502;
+        auto http_502 = parse_http_response(error_502);
+        send_response_back_to_client(client_info.get_to_client_fd(),client_info.get_request_id(),error_502,MSG_502);
+        return;
+    }
+    
     modify_request(req);
     send_http_request(to_real_server_fd, req);
     // get the response
@@ -402,7 +430,20 @@ void proxy::handle_connect(http::request<http::string_body> &req, const client_c
     // modify request
     modify_request(req);
     // request from server
-    int to_real_server_fd = connect_to_send_request(req, true);
+    int to_real_server_fd = 0;
+    try{
+        to_real_server_fd =  connect_to_send_request(req, false);
+        //connection established fail
+        //send error back to client
+    }
+    catch(const runtime_error &e){
+        // string error_502 = "HTTP/1.1 502 Bad Gateway\r\n0\r\n";
+        auto error_502 = STRING_502;
+        auto http_502 = parse_http_response(error_502);
+        send_response_back_to_client(client_info.get_to_client_fd(),client_info.get_request_id(),error_502,MSG_502);
+        return;
+    }
+    
     // send msg to client: 200 OK
     int to_client_real_fd = client_info.get_to_client_fd();
     string ok_msg = "HTTP/1.1 200 Connection Established\r\n\r\n";

@@ -56,6 +56,7 @@ private:
     void log_new_http_request(const http::request<http::string_body> &request,const client_connection_info &client_info);
     void cache_response(const string &url,const http::response<http::string_body> &resp,int req_id);
     void send_response_back_to_client(int which_fd,int req_id, const http::response<http::string_body> &resp);
+    void send_response_back_to_client(int which_fd,int req_id, const char* response_str, const char* response_msg);
     std::atomic<int> request_uid{0};
     Logger logger;
     ThreadPool<THREAD_NUM> thread_pool;

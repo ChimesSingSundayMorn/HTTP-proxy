@@ -24,7 +24,7 @@ int connect_to_server(string server_ip, int server_port)
     struct hostent *host = gethostbyname(server_ip.c_str());
     if (host == nullptr)
     {
-        // cerr << "Error: failed to resolve hostname" << endl;
+        cerr << "Error: failed to resolve hostname" << endl;
         throw runtime_error("can't resolve hostname");
     }
     char ip[INET_ADDRSTRLEN];
@@ -34,6 +34,7 @@ int connect_to_server(string server_ip, int server_port)
 
     if (to_server_fd < 0)
     {
+        cerr << "Error: failed to create socket" << endl;
         throw runtime_error("create socket failed");
         // exit(EXIT_FAILURE);
     }
@@ -61,11 +62,11 @@ http::request<http::string_body> parse_http_req(const string &request_data)
     http::request_parser<http::string_body> parser;
     beast::error_code ec;
     parser.eager(true);
+    // if normal, ec = 0; error: != 0
     parser.put(asio::buffer(request_data), ec);
-    // cout << request_data;
     if (ec)
     {
-        // cout << request_data << endl;
+        // cout << ec << endl;
         throw std::runtime_error("Failed to parse HTTP request: " + ec.message());
     }
     return parser.release();
@@ -75,17 +76,16 @@ http::response<http::string_body> parse_http_response(const string &responseStr)
     http::response_parser<http::string_body> parser;
     boost::beast::error_code ec;
 
-    parser.eager(true); // 允许立即解析 body
+    parser.eager(true); // parse body
     parser.put(boost::asio::buffer(responseStr), ec);
 
-    if (ec || !parser.is_done())
-    { // 确保解析完成
+    if (ec || !parser.is_done()) { // parse failure
+        // cout << responseStr << endl;
         throw std::runtime_error("Failed to parse HTTP response: " + ec.message());
     }
 
     return parser.release();
 }
-
 // overload
 int send_http_request(int sockfd, const string &request)
 {
@@ -99,7 +99,7 @@ int send_http_request(int sockfd, const string &request)
         if (sent_bytes < 0)
         {
             std::cerr << "Error: send HTTP request failed" << std::endl;
-            return -1; // 发送失败
+            return -1; // send failed
         }
 
         total_sent += sent_bytes;

@@ -179,6 +179,7 @@ int proxy::handle_request(const client_connection_info &connection_info)
         logger.log(to_string(connection_info.get_request_id()) + " Error " + e.what());
     }
 
+    logger.log(to_string(connection_info.get_request_id()) + ": Tunnel closed");
     close(connection_info.get_to_client_fd());
     // cout << "handle ending" << endl;
     return status;
@@ -211,10 +212,11 @@ void proxy::send_response_back_to_client(int which_fd,int req_id, const http::re
     std::string status_code = std::to_string(static_cast<int>(res.result()));
     std::string reason = string(res.reason());
 
-    // 拼接响应行
+    // merge http response lines
     std::string response_line = http_version + " " + status_code + " " + reason;
     int status = send_http_response(which_fd,res);
     if(status != 0){
+        logger.log(to_string(req_id) + " : Error: send HTTP response failed");
         throw runtime_error("send response back to client error");
     }
     logger.log(to_string(req_id) + ": Responding " + response_line);
@@ -403,12 +405,15 @@ void proxy::handle_post(http::request<http::string_body> &req, const client_conn
         // string error_502 = "HTTP/1.1 502 Bad Gateway\r\n0\r\n";
         auto error_502 = STRING_502;
         auto http_502 = parse_http_response(error_502);
+        logger.log(to_string(client_info.get_request_id()) + " : Error: Failed to connect to server");
         send_response_back_to_client(client_info.get_to_client_fd(),client_info.get_request_id(),error_502,MSG_502);
         return;
     }
     
     modify_request(req);
-    send_http_request(to_real_server_fd, req);
+    if (send_http_request(to_real_server_fd, req) == -1) {
+        logger.log(to_string(client_info.get_request_id()) + " : Error: send HTTP request failed");
+    }
     // get the response
     string response_str;
 

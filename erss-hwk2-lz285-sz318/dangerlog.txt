@@ -1,0 +1,11 @@
+1.  For multithreaded processing, this design employs a 
+    thread pool to efficiently manage threads.
+2.  In the cache design under multithreading, if a cache 
+    lookup returns “not exist” or “expired,” a request is 
+    forwarded to the server to retrieve the necessary result. 
+    The retrieved result is then used to overwrite the 
+    existing cache entry via the put() method or added to the 
+    cache. This approach avoids errors caused by other threads 
+    prematurely modifying the corresponding cache entry.
+3.  For HTTP responses where the date field is missing, the 
+    entry is treated as expired during the expiration check.

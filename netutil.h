@@ -24,7 +24,7 @@ int connect_to_server(string server_ip, int server_port)
     struct hostent *host = gethostbyname(server_ip.c_str());
     if (host == nullptr)
     {
-        cerr << "Error: failed to resolve hostname" << endl;
+        // cerr << "Error: failed to resolve hostname" << endl;
         throw runtime_error("can't resolve hostname");
     }
     char ip[INET_ADDRSTRLEN];
@@ -34,7 +34,7 @@ int connect_to_server(string server_ip, int server_port)
 
     if (to_server_fd < 0)
     {
-        cerr << "Error: failed to create socket" << endl;
+        // cerr << "Error: failed to create socket" << endl;
         throw runtime_error("create socket failed");
         // exit(EXIT_FAILURE);
     }
@@ -98,7 +98,7 @@ int send_http_request(int sockfd, const string &request)
 
         if (sent_bytes < 0)
         {
-            std::cerr << "Error: send HTTP request failed" << std::endl;
+            // std::cerr << "Error: send HTTP request failed" << std::endl;
             return -1; // send failed
         }
 
@@ -170,16 +170,15 @@ int recv_http_request(int receive_fd, string &request)
 
         if (status < 0)
         {
-            std::cerr << "Error: proxy receive failed" << std::endl;
+            // std::cerr << "Error: proxy receive failed" << std::endl;
             return -1;
         }
         else if (status == 0) // that's a normal case, because we use while loop
         {
-
             return 0;
         }
 
-        // 追加收到的数据
+        // append received message
         request.append(request_buffer.begin(), request_buffer.begin() + status);
 
         if (request.find("\r\n0\r\n", check_pos) != string::npos)
@@ -215,14 +214,14 @@ int send_http_response(int sockfd, const string &response)
 
         if (sent_bytes < 0)
         {
-            std::cerr << "Error: send HTTP request failed" << std::endl;
-            return -1; // 发送失败
+            // std::cerr << "Error: send HTTP response failed" << std::endl;
+            return -1;
         }
 
         total_sent += sent_bytes;
     }
 
-    return 0; // 发送成功
+    return 0;
 }
 // overload
 int send_http_response(int to_server_fd, const http::response<http::string_body> &req)

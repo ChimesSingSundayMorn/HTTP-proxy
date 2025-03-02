@@ -1,21 +1,112 @@
-1: CONNECT bai1uudu.com:443 from 76.36.244.166 @ 2025-03-01 20:15:33
-1: Responding HTTP/1.1 502 Bad Gateway
-2: CONNECT bai1uudu.com:443 from 76.36.244.166 @ 2025-03-01 20:15:38
-2: Responding HTTP/1.1 502 Bad Gateway
-3: CONNECT bai1uudu.com:443 from 76.36.244.166 @ 2025-03-01 20:15:40
-3: Responding HTTP/1.1 502 Bad Gateway
-5: CONNECT www.youtube.com:443 from 76.36.244.166 @ 2025-03-01 20:15:45
-5: CONNECT rr2---sn-hjoj-gq0l.googlevideo.com:443 from 76.36.244.166 @ 2025-03-01 20:15:45
-6: CONNECT rr2---sn-hjoj-gq0l.googlevideo.com:443 from 76.36.244.166 @ 2025-03-01 20:15:45
-7: CONNECT ade.googlesyndication.com:443 from 76.36.244.166 @ 2025-03-01 20:15:46
-8: CONNECT yt3.ggpht.com:443 from 76.36.244.166 @ 2025-03-01 20:15:46
-9: CONNECT i.ytimg.com:443 from 76.36.244.166 @ 2025-03-01 20:15:46
-10: CONNECT lh4.googleusercontent.com:443 from 76.36.244.166 @ 2025-03-01 20:15:47
-11: CONNECT www.gstatic.com:443 from 76.36.244.166 @ 2025-03-01 20:15:48
-12: CONNECT play.google.com:443 from 76.36.244.166 @ 2025-03-01 20:15:48
-13: CONNECT rr4---sn-hjoj-gq0l.googlevideo.com:443 from 76.36.244.166 @ 2025-03-01 20:15:53
-14: CONNECT fonts.gstatic.com:443 from 76.36.244.166 @ 2025-03-01 20:15:54
-15: CONNECT rr3---sn-hjoj-gq0l.googlevideo.com:443 from 76.36.244.166 @ 2025-03-01 20:15:56
-17: CONNECT bai1uudu.com:443 from 76.36.244.166 @ 2025-03-01 20:16:01
-17: Responding HTTP/1.1 502 Bad Gateway
-18: CONNECT www.gstatic.com:443 from 76.36.244.166 @ 2025-03-01 20:16:03
+1: CONNECT firefox.settings.services.mozilla.com:443 from 76.36.244.166 @ 2025-03-02 17:42:14
+2: CONNECT img-getpocket.cdn.mozilla.net:443 from 76.36.244.166 @ 2025-03-02 17:42:14
+3: GET http://detectportal.firefox.com/canonical.html from 76.36.244.166 @ 2025-03-02 17:42:14
+4: CONNECT mozilla.cloudflare-dns.com:443 from 76.36.244.166 @ 2025-03-02 17:42:14
+4: not in cache
+3: Responding HTTP/1.1 200 OK
+3: Tunnel closed
+7: CONNECT img-getpocket.cdn.mozilla.net:443 from 76.36.244.166 @ 2025-03-02 17:42:15
+9: CONNECT img-getpocket.cdn.mozilla.net:443 from 76.36.244.166 @ 2025-03-02 17:42:15
+9: CONNECT img-getpocket.cdn.mozilla.net:443 from 76.36.244.166 @ 2025-03-02 17:42:15
+13: GET http://detectportal.firefox.com/success.txt?ipv6 from 76.36.244.166 @ 2025-03-02 17:42:15
+13: GET http://detectportal.firefox.com/success.txt?ipv4 from 76.36.244.166 @ 2025-03-02 17:42:15
+13: CONNECT img-getpocket.cdn.mozilla.net:443 from 76.36.244.166 @ 2025-03-02 17:42:15
+13: CONNECT img-getpocket.cdn.mozilla.net:443 from 76.36.244.166 @ 2025-03-02 17:42:15
+13: not in cache
+13: not in cache
+12: Responding HTTP/1.1 200 OK
+12: Tunnel closed
+10: Responding HTTP/1.1 200 OK
+10: Tunnel closed
+14: CONNECT mozilla.cloudflare-dns.com:443 from 76.36.244.166 @ 2025-03-02 17:42:15
+4: Tunnel closed
+13: Tunnel closed
+9: Tunnel closed
+7: Tunnel closed
+11: Tunnel closed
+2: Tunnel closed
+15: GET http://httpbin.org/forms/post from 76.36.244.166 @ 2025-03-02 17:42:16
+15: not in cache
+15: Responding HTTP/1.1 200 OK
+15: Tunnel closed
+16: CONNECT incoming.telemetry.mozilla.org:443 from 76.36.244.166 @ 2025-03-02 17:42:16
+17: GET http://httpbin.org/favicon.ico from 76.36.244.166 @ 2025-03-02 17:42:16
+17: not in cache
+17: Responding HTTP/1.1 404 NOT FOUND
+17: Tunnel closed
+18: CONNECT push.services.mozilla.com:443 from 76.36.244.166 @ 2025-03-02 17:42:17
+19: CONNECT push.services.mozilla.com:443 from 76.36.244.166 @ 2025-03-02 17:42:17
+19: Tunnel closed
+20: CONNECT push.services.mozilla.com:443 from 76.36.244.166 @ 2025-03-02 17:42:38
+21: POST http://httpbin.org/post from 76.36.244.166 @ 2025-03-02 17:42:39
+21: Responding HTTP/1.1 200 OK
+21: Tunnel closed
+22: CONNECT httpbin.org:443 from 76.36.244.166 @ 2025-03-02 17:42:39
+26: CONNECT ads.mozilla.org:443 from 76.36.244.166 @ 2025-03-02 17:42:40
+26: CONNECT ads.mozilla.org:443 from 76.36.244.166 @ 2025-03-02 17:42:40
+26: CONNECT ads.mozilla.org:443 from 76.36.244.166 @ 2025-03-02 17:42:40
+26: CONNECT ads.mozilla.org:443 from 76.36.244.166 @ 2025-03-02 17:42:40
+25: Tunnel closed
+24: Tunnel closed
+23: Tunnel closed
+29: CONNECT ads-img.mozilla.org:443 from 76.36.244.166 @ 2025-03-02 17:42:42
+31: CONNECT firefox-settings-attachments.cdn.mozilla.net:443 from 76.36.244.166 @ 2025-03-02 17:42:42
+31: CONNECT firefox-settings-attachments.cdn.mozilla.net:443 from 76.36.244.166 @ 2025-03-02 17:42:42
+31: CONNECT ads-img.mozilla.org:443 from 76.36.244.166 @ 2025-03-02 17:42:42
+31: CONNECT ads-img.mozilla.org:443 from 76.36.244.166 @ 2025-03-02 17:42:42
+30: Tunnel closed
+31: Tunnel closed
+28: Tunnel closed
+32: CONNECT partners.thepennyhoarder.com:443 from 76.36.244.166 @ 2025-03-02 17:42:45
+33: CONNECT fonts.googleapis.com:443 from 76.36.244.166 @ 2025-03-02 17:42:46
+34: CONNECT www.googletagmanager.com:443 from 76.36.244.166 @ 2025-03-02 17:42:46
+37: CONNECT nexus.thepennyhoarder.com:443 from 76.36.244.166 @ 2025-03-02 17:42:46
+38: CONNECT m.clear.link:443 from 76.36.244.166 @ 2025-03-02 17:42:46
+42: CONNECT fonts.gstatic.com:443 from 76.36.244.166 @ 2025-03-02 17:42:46
+44: CONNECT cdn1.lockerdomecdn.com:443 from 76.36.244.166 @ 2025-03-02 17:42:46
+44: CONNECT cdn.smartnews-ads.com:443 from 76.36.244.166 @ 2025-03-02 17:42:46
+46: CONNECT i6.smartnews-ads.com:443 from 76.36.244.166 @ 2025-03-02 17:42:47
+46: CONNECT i.smartnews-ads.com:443 from 76.36.244.166 @ 2025-03-02 17:42:47
+47: CONNECT www.google.com:443 from 76.36.244.166 @ 2025-03-02 17:42:47
+49: CONNECT cdn.cookielaw.org:443 from 76.36.244.166 @ 2025-03-02 17:42:47
+49: CONNECT s.yimg.com:443 from 76.36.244.166 @ 2025-03-02 17:42:47
+50: CONNECT s.pinimg.com:443 from 76.36.244.166 @ 2025-03-02 17:42:47
+51: CONNECT analytics.google.com:443 from 76.36.244.166 @ 2025-03-02 17:42:47
+52: CONNECT cdn.cookielaw.org:443 from 76.36.244.166 @ 2025-03-02 17:42:48
+53: CONNECT s.yimg.com:443 from 76.36.244.166 @ 2025-03-02 17:42:48
+54: CONNECT www.youtube.com:443 from 76.36.244.166 @ 2025-03-02 17:42:48
+55: CONNECT i.ytimg.com:443 from 76.36.244.166 @ 2025-03-02 17:42:48
+56: CONNECT accounts.google.com:443 from 76.36.244.166 @ 2025-03-02 17:42:48
+57: CONNECT ct.pinterest.com:443 from 76.36.244.166 @ 2025-03-02 17:42:49
+58: CONNECT ct.pinterest.com:443 from 76.36.244.166 @ 2025-03-02 17:42:49
+58: Tunnel closed
+60: CONNECT play.google.com:443 from 76.36.244.166 @ 2025-03-02 17:42:50
+60: CONNECT play.google.com:443 from 76.36.244.166 @ 2025-03-02 17:42:50
+61: CONNECT youtube.com:443 from 76.36.244.166 @ 2025-03-02 17:42:50
+62: CONNECT www.gstatic.com:443 from 76.36.244.166 @ 2025-03-02 17:42:50
+59: Tunnel closed
+67: CONNECT www.gstatic.com:443 from 76.36.244.166 @ 2025-03-02 17:42:50
+63: Tunnel closed
+67: CONNECT www.gstatic.com:443 from 76.36.244.166 @ 2025-03-02 17:42:50
+64: Tunnel closed
+67: CONNECT www.gstatic.com:443 from 76.36.244.166 @ 2025-03-02 17:42:51
+65: Tunnel closed
+67: CONNECT www.gstatic.com:443 from 76.36.244.166 @ 2025-03-02 17:42:51
+66: Tunnel closed
+67: CONNECT www.gstatic.com:443 from 76.36.244.166 @ 2025-03-02 17:42:51
+67: Tunnel closed
+68: GET http://detectportal.firefox.com/canonical.html from 76.36.244.166 @ 2025-03-02 17:42:57
+68: requires validation
+68: not cacheble because response has max-age = 0
+68: Responding HTTP/1.1 200 OK
+68: Tunnel closed
+70: GET http://detectportal.firefox.com/success.txt?ipv4 from 76.36.244.166 @ 2025-03-02 17:42:57
+70: GET http://detectportal.firefox.com/success.txt?ipv6 from 76.36.244.166 @ 2025-03-02 17:42:57
+69: requires validation
+70: requires validation
+69: not cacheble because response has max-age = 0
+69: Responding HTTP/1.1 200 OK
+69: Tunnel closed
+70: not cacheble because response has max-age = 0
+70: Responding HTTP/1.1 200 OK
+70: Tunnel closed
